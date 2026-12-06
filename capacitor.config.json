@@ -1,0 +1,8 @@
+{
+  "appId": "com.tigri.game",
+  "appName": "Tigri",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#141312"
+  }
+}
