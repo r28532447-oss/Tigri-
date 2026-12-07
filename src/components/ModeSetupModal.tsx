@@ -1,6 +1,7 @@
 import React from 'react';
 import { Bot, Play, Users, X } from 'lucide-react';
 import { AIDifficulty, GameMode } from '../types/game';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface ModeSetupModalProps {
   open: boolean;
@@ -202,14 +203,18 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={onStartGame}
-          className="mt-5 w-full min-h-[48px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm sm:text-base hover:bg-cyan-300 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
-        >
-          <Play className="w-4 h-4 fill-current" />
-          <span>Start Match</span>
-        </button>
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={onStartGame}
+            className="w-full min-h-[48px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm sm:text-base hover:bg-cyan-300 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            <span>Start Match</span>
+          </button>
+
+          <PWAInstallButton variant="card" />
+        </div>
       </div>
     </div>
   );

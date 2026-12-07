@@ -7,12 +7,14 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { Board } from './components/Board';
+import { EntryChoiceModal } from './components/EntryChoiceModal';
 import { ModeSetupModal } from './components/ModeSetupModal';
 import { PlayerHud } from './components/PlayerHud';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RulesModal } from './components/RulesModal';
 import { SplashScreen } from './components/SplashScreen';
 import { VictoryModal } from './components/VictoryModal';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import {
   AIMovePair,
   chooseAIMove,
@@ -43,8 +45,10 @@ export default function App() {
   const [draftMode, setDraftMode] = useState<GameMode>('VS_COMPUTER');
   const [draftDifficulty, setDraftDifficulty] =
     useState<AIDifficulty>('MEDIUM');
+  const { isInstalled } = usePWAInstall();
   const [showSplash, setShowSplash] = useState(true);
-  const [setupOpen, setSetupOpen] = useState(true);
+  const [entryChoiceOpen, setEntryChoiceOpen] = useState(() => !isInstalled);
+  const [setupOpen, setSetupOpen] = useState(() => isInstalled);
   const [hasStartedOnce, setHasStartedOnce] = useState(false);
 
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -60,8 +64,16 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    if (isInstalled && entryChoiceOpen) {
+      setEntryChoiceOpen(false);
+      setSetupOpen(true);
+    }
+  }, [isInstalled, entryChoiceOpen]);
+
   const isComputerTurn =
     !showSplash &&
+    !entryChoiceOpen &&
     !setupOpen &&
     mode === 'VS_COMPUTER' &&
     gameState.currentTurn === 2 &&
@@ -92,11 +104,11 @@ export default function App() {
 
   const handleNodeClick = useCallback(
     (nodeId: number) => {
-      if (setupOpen) return;
+      if (entryChoiceOpen || setupOpen) return;
       if (mode === 'VS_COMPUTER' && gameState.currentTurn === 2) return;
       applyAndTrackMove(gameState, nodeId);
     },
-    [setupOpen, mode, gameState, applyAndTrackMove]
+    [entryChoiceOpen, setupOpen, mode, gameState, applyAndTrackMove]
   );
 
   // Computer opponent turn loop
@@ -529,8 +541,18 @@ export default function App() {
         </div>
       </main>
 
+      <EntryChoiceModal
+        open={entryChoiceOpen}
+        onPlayOnline={() => {
+          soundEngine.unlock();
+          soundEngine.play('select');
+          setEntryChoiceOpen(false);
+          setSetupOpen(true);
+        }}
+      />
+
       <ModeSetupModal
-        open={setupOpen}
+        open={!entryChoiceOpen && setupOpen}
         selectedMode={draftMode}
         selectedDifficulty={draftDifficulty}
         canClose={hasStartedOnce}
