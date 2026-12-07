@@ -28,6 +28,7 @@ import {
   isThreePieceCompletedLineState,
 } from './engine/morris';
 import { AIDifficulty, GameMode, GameState } from './types/game';
+import { trackEvent } from './utils/analytics';
 import { soundEngine } from './utils/sound';
 
 const DIFFICULTY_LABELS: Record<AIDifficulty, string> = {
@@ -94,12 +95,16 @@ export default function App() {
 
       if (nextState.phase === 'GAME_OVER' && current.phase !== 'GAME_OVER') {
         setVictoryDismissed(false);
+        trackEvent('match_completed', {
+          mode,
+          winner: nextState.winner ?? 0,
+        });
       }
 
       setGameState(nextState);
       soundEngine.play(sound);
     },
-    []
+    [mode]
   );
 
   const handleNodeClick = useCallback(
@@ -192,6 +197,10 @@ export default function App() {
     setHasStartedOnce(true);
     setSetupOpen(false);
     soundEngine.play('select');
+    trackEvent('match_started', {
+      mode: draftMode,
+      difficulty: draftMode === 'VS_COMPUTER' ? draftDifficulty : 'none',
+    });
   }, [draftMode, draftDifficulty]);
 
   const handleToggleSound = useCallback(() => {
@@ -546,6 +555,7 @@ export default function App() {
         onPlayOnline={() => {
           soundEngine.unlock();
           soundEngine.play('select');
+          trackEvent('play_online_clicked');
           setEntryChoiceOpen(false);
           setSetupOpen(true);
         }}

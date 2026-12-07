@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { trackEvent } from '../utils/analytics';
 
 interface PWAInstallButtonProps {
   variant?: 'header' | 'card';
@@ -17,6 +18,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   }
 
   const handleClick = async () => {
+    trackEvent('download_app_clicked', { source: variant });
     if (isInstallable) {
       await install();
     } else {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { trackEvent } from '../utils/analytics';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -29,6 +30,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('appinstalled', () => {
     globalIsInstalled = true;
     globalDeferredPrompt = null;
+    trackEvent('app_installed', { method: 'browser_event' });
     notifyListeners();
   });
 }
@@ -63,6 +65,7 @@ export function usePWAInstall() {
     if (outcome === 'accepted') {
       globalIsInstalled = true;
       globalDeferredPrompt = null;
+      trackEvent('app_installed', { method: 'user_accepted' });
       notifyListeners();
       return true;
     }

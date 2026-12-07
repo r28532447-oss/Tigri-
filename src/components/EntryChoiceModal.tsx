@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Globe, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { trackEvent } from '../utils/analytics';
 
 interface EntryChoiceModalProps {
   open: boolean;
@@ -17,6 +18,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
   if (!open) return null;
 
   const handleDownloadApp = async () => {
+    trackEvent('download_app_clicked', { source: 'entry_modal' });
     if (isInstallable) {
       await install();
     } else {
