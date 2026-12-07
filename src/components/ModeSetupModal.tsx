@@ -1,0 +1,202 @@
+import React from 'react';
+import { Bot, Play, Users, X } from 'lucide-react';
+import { AIDifficulty, GameMode } from '../types/game';
+
+interface ModeSetupModalProps {
+  open: boolean;
+  selectedMode: GameMode;
+  selectedDifficulty: AIDifficulty;
+  canClose: boolean;
+  onSelectMode: (mode: GameMode) => void;
+  onSelectDifficulty: (difficulty: AIDifficulty) => void;
+  onStartGame: () => void;
+  onClose: () => void;
+}
+
+const DIFFICULTIES: {
+  value: AIDifficulty;
+  label: string;
+  hint: string;
+}[] = [
+  { value: 'EASY', label: 'Easy', hint: 'Relaxed' },
+  { value: 'MEDIUM', label: 'Medium', hint: 'Balanced' },
+  { value: 'HARD', label: 'Hard', hint: 'Smart' },
+];
+
+export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
+  open,
+  selectedMode,
+  selectedDifficulty,
+  canClose,
+  onSelectMode,
+  onSelectDifficulty,
+  onStartGame,
+  onClose,
+}) => {
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mode-setup-title"
+    >
+      <div className="w-full max-w-md rounded-3xl bg-[#1D1B18] border border-white/15 shadow-2xl p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+              Tigri · Nine Men&apos;s Morris
+            </div>
+            <h2
+              id="mode-setup-title"
+              className="mt-1 font-display text-2xl font-extrabold text-[#F5F2EB]"
+            >
+              Choose How to Play
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-[#B6AEA2]">
+              Play solo against the Computer or with a friend on this device.
+            </p>
+          </div>
+          {canClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] min-w-[44px] -mr-1 -mt-1 flex items-center justify-center rounded-xl text-[#B6AEA2] hover:text-white hover:bg-white/10 transition-colors"
+              aria-label="Close mode settings"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+
+        {/* Mode Options */}
+        <div className="mt-4 space-y-2.5">
+          <button
+            type="button"
+            onClick={() => onSelectMode('VS_COMPUTER')}
+            className={`w-full text-left rounded-2xl border p-3.5 sm:p-4 transition-all flex items-center gap-3.5 min-h-[68px] ${
+              selectedMode === 'VS_COMPUTER'
+                ? 'border-amber-400/80 bg-amber-400/12 shadow-[0_0_0_1px_rgba(251,191,36,0.25)]'
+                : 'border-white/10 bg-[#151311]/70 hover:bg-white/5'
+            }`}
+          >
+            <div
+              className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border ${
+                selectedMode === 'VS_COMPUTER'
+                  ? 'bg-amber-400 text-[#141312] border-amber-300'
+                  : 'bg-white/5 text-[#D6CFC3] border-white/10'
+              }`}
+            >
+              <Bot className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display font-bold text-base text-[#F5F2EB]">
+                  1 Player · vs Computer
+                </span>
+                <span
+                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    selectedMode === 'VS_COMPUTER'
+                      ? 'border-amber-400'
+                      : 'border-white/30'
+                  }`}
+                >
+                  {selectedMode === 'VS_COMPUTER' && (
+                    <span className="w-2 h-2 rounded-full bg-amber-400" />
+                  )}
+                </span>
+              </div>
+              <p className="text-xs text-[#B6AEA2] mt-0.5">
+                Play solo — you (Crimson) vs Computer (Cobalt).
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectMode('TWO_PLAYER')}
+            className={`w-full text-left rounded-2xl border p-3.5 sm:p-4 transition-all flex items-center gap-3.5 min-h-[68px] ${
+              selectedMode === 'TWO_PLAYER'
+                ? 'border-amber-400/80 bg-amber-400/12 shadow-[0_0_0_1px_rgba(251,191,36,0.25)]'
+                : 'border-white/10 bg-[#151311]/70 hover:bg-white/5'
+            }`}
+          >
+            <div
+              className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border ${
+                selectedMode === 'TWO_PLAYER'
+                  ? 'bg-amber-400 text-[#141312] border-amber-300'
+                  : 'bg-white/5 text-[#D6CFC3] border-white/10'
+              }`}
+            >
+              <Users className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display font-bold text-base text-[#F5F2EB]">
+                  2 Players · Pass &amp; Play
+                </span>
+                <span
+                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    selectedMode === 'TWO_PLAYER'
+                      ? 'border-amber-400'
+                      : 'border-white/30'
+                  }`}
+                >
+                  {selectedMode === 'TWO_PLAYER' && (
+                    <span className="w-2 h-2 rounded-full bg-amber-400" />
+                  )}
+                </span>
+              </div>
+              <p className="text-xs text-[#B6AEA2] mt-0.5">
+                Take turns with a friend on the same phone.
+              </p>
+            </div>
+          </button>
+        </div>
+
+        {/* Computer Difficulty Selector */}
+        {selectedMode === 'VS_COMPUTER' && (
+          <div className="mt-4 pt-4 border-t border-white/10">
+            <div className="text-xs font-semibold text-[#D6CFC3] mb-2">
+              Computer Difficulty
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {DIFFICULTIES.map((diff) => {
+                const active = selectedDifficulty === diff.value;
+                return (
+                  <button
+                    key={diff.value}
+                    type="button"
+                    onClick={() => onSelectDifficulty(diff.value)}
+                    className={`min-h-[48px] rounded-xl border px-2 py-1.5 text-center transition-all ${
+                      active
+                        ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                        : 'border-white/10 bg-[#151311]/70 text-[#B6AEA2] hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    <div className="text-xs sm:text-sm font-bold leading-tight">
+                      {diff.label}
+                    </div>
+                    <div className="text-[11px] opacity-75 leading-tight mt-0.5">
+                      {diff.hint}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onStartGame}
+          className="mt-5 w-full min-h-[48px] rounded-xl bg-amber-400 text-[#141312] font-bold text-sm sm:text-base hover:bg-amber-300 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+        >
+          <Play className="w-4 h-4 fill-current" />
+          <span>Start Match</span>
+        </button>
+      </div>
+    </div>
+  );
+};

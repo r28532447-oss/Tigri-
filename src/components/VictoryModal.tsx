@@ -1,19 +1,23 @@
 import React from 'react';
-import { RotateCcw, Trophy } from 'lucide-react';
-import { GameState } from '../types/game';
+import { RotateCcw, SlidersHorizontal, Trophy } from 'lucide-react';
+import { GameMode, GameState } from '../types/game';
 
 interface VictoryModalProps {
   state: GameState;
+  mode: GameMode;
   visible: boolean;
   onInspectBoard: () => void;
   onRestart: () => void;
+  onChangeMode: () => void;
 }
 
 export const VictoryModal: React.FC<VictoryModalProps> = ({
   state,
+  mode,
   visible,
   onInspectBoard,
   onRestart,
+  onChangeMode,
 }) => {
   if (!visible || state.phase !== 'GAME_OVER' || state.winner === null) {
     return null;
@@ -22,12 +26,27 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   const winner = state.winner;
   const loser = winner === 1 ? 2 : 1;
   const isP1 = winner === 1;
+
+  const winnerHeading =
+    mode === 'VS_COMPUTER'
+      ? winner === 1
+        ? 'You Win!'
+        : 'Computer Wins'
+      : `Player ${winner} Wins`;
+
+  const loserName =
+    mode === 'VS_COMPUTER'
+      ? loser === 1
+        ? 'You have'
+        : 'Computer has'
+      : `Player ${loser} has`;
+
   const reasonText =
     state.winReason === 'ZERO_PIECES'
-      ? `Player ${loser} has zero pieces remaining on the board.`
+      ? `${loserName} zero pieces remaining on the board.`
       : state.winReason === 'FEWER_THAN_THREE'
-        ? `Player ${loser} has 2 or fewer pieces remaining.`
-        : `Player ${loser} has no legal moves available.`;
+        ? `${loserName} 2 or fewer pieces remaining.`
+        : `${loserName} no legal moves available.`;
 
   return (
     <div
@@ -51,7 +70,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           id="victory-modal-title"
           className="mt-4 font-display text-2xl font-extrabold text-[#F5F2EB] text-balance"
         >
-          Player {winner} Wins
+          {winnerHeading}
         </h2>
         <p className="mt-1.5 text-sm text-[#B6AEA2]">{reasonText}</p>
 
@@ -86,13 +105,23 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <RotateCcw className="w-4 h-4" />
             <span>Play Again</span>
           </button>
-          <button
-            type="button"
-            onClick={onInspectBoard}
-            className="w-full min-h-[44px] rounded-xl bg-white/5 text-[#D6CFC3] font-medium text-sm border border-white/10 hover:bg-white/10 transition-colors whitespace-nowrap"
-          >
-            View Final Board
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onChangeMode}
+              className="min-h-[44px] rounded-xl bg-white/5 text-[#D6CFC3] font-medium text-xs sm:text-sm border border-white/10 hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-2"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Change Mode</span>
+            </button>
+            <button
+              type="button"
+              onClick={onInspectBoard}
+              className="min-h-[44px] rounded-xl bg-white/5 text-[#D6CFC3] font-medium text-xs sm:text-sm border border-white/10 hover:bg-white/10 transition-colors whitespace-nowrap px-2"
+            >
+              View Board
+            </button>
+          </div>
         </div>
       </div>
     </div>

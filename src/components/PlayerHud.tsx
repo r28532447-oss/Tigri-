@@ -1,8 +1,13 @@
 import React from 'react';
+import { Bot } from 'lucide-react';
 import { GamePhase, Player } from '../types/game';
 
 interface PlayerHudProps {
   player: Player;
+  playerName?: string;
+  subtitleLabel?: string;
+  isComputer?: boolean;
+  isThinking?: boolean;
   isCurrentTurn: boolean;
   phase: GamePhase;
   piecesInHand: number;
@@ -13,6 +18,10 @@ interface PlayerHudProps {
 
 export const PlayerHud: React.FC<PlayerHudProps> = ({
   player,
+  playerName,
+  subtitleLabel,
+  isComputer = false,
+  isThinking = false,
   isCurrentTurn,
   phase,
   piecesInHand,
@@ -21,6 +30,8 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
   isWinner,
 }) => {
   const isP1 = player === 1;
+  const displayName = playerName ?? `Player ${player}`;
+  const displaySub = subtitleLabel ?? (isP1 ? 'Crimson' : 'Cobalt');
   const totalRemaining = piecesInHand + piecesOnBoard;
   const eliminatedCount = Math.max(0, 9 - totalRemaining);
 
@@ -28,7 +39,9 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
   if (phase === 'GAME_OVER') {
     turnLabel = isWinner ? 'Winner' : 'Finished';
   } else if (isCurrentTurn) {
-    if (phase === 'REMOVING') {
+    if (isThinking) {
+      turnLabel = 'Thinking...';
+    } else if (phase === 'REMOVING') {
       turnLabel = 'Remove Piece';
     } else if (phase === 'PLACING') {
       turnLabel = 'Place Piece';
@@ -48,7 +61,7 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
   return (
     <div
       className={`rounded-2xl border px-3.5 py-2.5 sm:px-4 sm:py-3 transition-colors duration-150 ${activeBorder}`}
-      aria-label={`Player ${player} status`}
+      aria-label={`${displayName} status`}
     >
       <div className="flex items-center justify-between gap-3">
         {/* Left: Player piece emblem + name + turn state */}
@@ -84,12 +97,18 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
           </div>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span className="font-display font-bold text-sm sm:text-base text-[#F5F2EB] whitespace-nowrap">
-                Player {player}
+                {displayName}
               </span>
+              {isComputer && (
+                <Bot
+                  className="w-3.5 h-3.5 text-[#93B8FF] shrink-0"
+                  aria-hidden="true"
+                />
+              )}
               <span className="text-xs text-[#A8A095] whitespace-nowrap">
-                {isP1 ? 'Crimson' : 'Cobalt'}
+                {displaySub}
               </span>
             </div>
             <div className="text-xs text-[#B6AEA2] flex items-center gap-1.5 whitespace-nowrap">

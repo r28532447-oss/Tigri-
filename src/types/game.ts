@@ -1,6 +1,9 @@
 export type Player = 1 | 2;
 export type CellOwner = Player | null;
 
+export type GameMode = 'VS_COMPUTER' | 'TWO_PLAYER';
+export type AIDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
+
 export type GamePhase = 'PLACING' | 'MOVING' | 'REMOVING' | 'GAME_OVER';
 
 export type WinReason = 'ZERO_PIECES' | 'FEWER_THAN_THREE' | 'NO_LEGAL_MOVES';
