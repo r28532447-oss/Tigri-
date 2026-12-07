@@ -284,7 +284,7 @@ export default function App() {
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-13 sm:h-15 flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2.5 min-w-0">
             <h1 className="font-display font-extrabold text-lg sm:text-xl tracking-tight text-[#F5F2EB] whitespace-nowrap shrink-0">
-              Tigri
+              RajanTigri
             </h1>
             <span className="hidden sm:inline text-xs text-[#9E968B] whitespace-nowrap">
               {modeSubtitle}

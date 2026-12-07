@@ -29,7 +29,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
             id="rules-modal-title"
             className="font-display text-xl font-bold text-[#F5F2EB]"
           >
-            How to Play Tigri
+            How to Play RajanTigri
           </h2>
           <button
             type="button"

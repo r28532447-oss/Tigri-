@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Tigri",
-  "short_name": "Tigri",
-  "description": "Nine Men's Morris strategy board game — play solo vs Computer or 2-player Pass & Play.",
+  "name": "RajanTigri",
+  "short_name": "RajanTigri",
+  "description": "RajanTigri — Nine Men's Morris strategy board game. Play solo vs Computer or 2-player Pass & Play.",
   "categories": ["games", "board"],
   "start_url": "/",
   "scope": "/",

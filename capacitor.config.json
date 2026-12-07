@@ -1,6 +1,6 @@
 {
   "appId": "com.tigri.game",
-  "appName": "Tigri",
+  "appName": "RajanTigri",
   "webDir": "dist",
   "android": {
     "backgroundColor": "#141312"

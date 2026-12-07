@@ -49,7 +49,7 @@ export const PWAInstallButton: React.FC = () => {
               onClick={(e) => e.stopPropagation()}
             >
               <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
-                Install Tigri
+                Install RajanTigri
               </h3>
               <p className="mt-2 text-sm text-[#B6AEA2] leading-relaxed">
                 1. Tap the <strong>Share</strong> icon in Safari.<br />

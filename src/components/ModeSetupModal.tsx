@@ -60,7 +60,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">
-              Tigri · Nine Men&apos;s Morris
+              RajanTigri · Nine Men&apos;s Morris
             </div>
             <h2
               id="mode-setup-title"
