@@ -11,10 +11,6 @@ import {
   isNodeInMill,
 } from './morris';
 
-export interface AIMoveDecision {
-  nodeId: number;
-}
-
 export interface AIMovePair {
   from: number;
   to: number;
@@ -30,13 +26,13 @@ const HUB_WEIGHTS: Record<number, number> = {
   6: 2,
   7: 5,
   8: 3,
-  9: 8,
+  9: 9,
   10: 3,
-  11: 8,
+  11: 9,
   12: 3,
-  13: 8,
+  13: 9,
   14: 3,
-  15: 8,
+  15: 9,
   16: 2,
   17: 5,
   18: 2,
@@ -79,8 +75,10 @@ function countOpenMillThreats(
   board: CellOwner[],
   player: Player,
   isPlacing: boolean
-): number {
+): { threats: number; forkNodes: number } {
   let threats = 0;
+  const targetEmptyCounts = new Map<number, number>();
+
   for (const mill of MILLS) {
     let owned = 0;
     let emptyIdx = -1;
@@ -97,18 +95,25 @@ function countOpenMillThreats(
     if (!blocked && owned === 2 && emptyIdx !== -1) {
       if (isPlacing) {
         threats++;
+        targetEmptyCounts.set(emptyIdx, (targetEmptyCounts.get(emptyIdx) ?? 0) + 1);
       } else {
-        // In moving phase, check if a 3rd piece of `player` (not in this mill) is adjacent to emptyIdx
         const canCompleteNext = ADJACENCY[emptyIdx].some(
           (adj) => board[adj] === player && !mill.includes(adj)
         );
         if (canCompleteNext) {
           threats++;
+          targetEmptyCounts.set(emptyIdx, (targetEmptyCounts.get(emptyIdx) ?? 0) + 1);
         }
       }
     }
   }
-  return threats;
+
+  let forkNodes = 0;
+  for (const count of targetEmptyCounts.values()) {
+    if (count >= 2) forkNodes++;
+  }
+
+  return { threats, forkNodes };
 }
 
 function countCompletedMills(board: CellOwner[], player: Player): number {
@@ -125,14 +130,49 @@ function countCompletedMills(board: CellOwner[], player: Player): number {
   return count;
 }
 
-function countMobility(board: CellOwner[], player: Player): number {
-  let mobility = 0;
-  for (let i = 0; i < board.length; i++) {
-    if (board[i] === player) {
-      mobility += getValidDestinations(board, i, player).length;
+/**
+ * Counts "seesaw" (sliding) mills: completed mills where one piece can slide
+ * out to an adjacent empty spot with no opponent nearby to block it.
+ */
+function countSeesawMills(board: CellOwner[], player: Player): number {
+  let seesaw = 0;
+  const opp = getOpponent(player);
+  for (const mill of MILLS) {
+    if (
+      board[mill[0]] !== player ||
+      board[mill[1]] !== player ||
+      board[mill[2]] !== player
+    ) {
+      continue;
+    }
+    for (const pieceNode of mill) {
+      const emptyAdj = ADJACENCY[pieceNode].filter((n) => board[n] === null);
+      if (emptyAdj.length > 0) {
+        const oppThreatensSpot = ADJACENCY[pieceNode].some((n) => board[n] === opp);
+        if (!oppThreatensSpot) {
+          seesaw++;
+          break;
+        }
+      }
     }
   }
-  return mobility;
+  return seesaw;
+}
+
+function countMobilityAndBlocked(
+  board: CellOwner[],
+  player: Player
+): { mobility: number; blockedPieces: number } {
+  let mobility = 0;
+  let blockedPieces = 0;
+  for (let i = 0; i < board.length; i++) {
+    if (board[i] === player) {
+      const dests = getValidDestinations(board, i, player).length;
+      mobility += dests;
+      if (dests === 0) blockedPieces++;
+    }
+  }
+  return { mobility, blockedPieces };
 }
 
 function chooseBestRemovalNode(
@@ -146,9 +186,9 @@ function chooseBestRemovalNode(
   let bestNodes: number[] = [];
 
   for (const nodeId of removable) {
-    let score = HUB_WEIGHTS[nodeId] ?? 2;
+    let score = (HUB_WEIGHTS[nodeId] ?? 2) * 1.5;
 
-    // Prefer removing a piece that participates in a 2-in-a-row threat
+    let threatLines = 0;
     for (const mill of MILLS) {
       if (!mill.includes(nodeId)) continue;
       let oppCount = 0;
@@ -158,14 +198,18 @@ function chooseBestRemovalNode(
         else if (board[idx] === null) emptyCount++;
       }
       if (oppCount === 2 && emptyCount === 1) {
-        score += 40;
+        score += 55;
+        threatLines++;
       } else if (oppCount === 1 && emptyCount === 2) {
-        score += 8;
+        score += 12;
       }
     }
 
-    // Prefer removing pieces that have high mobility (harder to trap later)
-    score += getValidDestinations(board, nodeId, opponent).length * 4;
+    // Breaking a double-threat piece is huge
+    if (threatLines >= 2) score += 45;
+
+    // Removing mobile opponent pieces hurts their movement phase
+    score += getValidDestinations(board, nodeId, opponent).length * 6;
 
     if (score > bestScore) {
       bestScore = score;
@@ -191,7 +235,6 @@ function evaluateBoard(
 
   const stillPlacing = piecesInHand[1] > 0 || piecesInHand[2] > 0;
 
-  // Terminal evaluation
   if (humanTotal < 3) return 50000;
   if (aiTotal < 3) return -50000;
   if (!stillPlacing) {
@@ -201,25 +244,32 @@ function evaluateBoard(
 
   let score = 0;
 
-  // 1. Piece count advantage
-  score += (aiTotal - humanTotal) * 180;
+  // 1. Piece count advantage (most important material factor)
+  score += (aiTotal - humanTotal) * 210;
 
-  // 2. Formed mills
+  // 2. Completed mills + seesaw (re-openable) mills
   const aiMills = countCompletedMills(board, aiPlayer);
   const humanMills = countCompletedMills(board, humanPlayer);
-  score += (aiMills - humanMills) * 65;
+  score += (aiMills - humanMills) * 70;
 
-  // 3. Open 2-in-a-row mill threats
+  if (!stillPlacing) {
+    score += countSeesawMills(board, aiPlayer) * 85;
+    score -= countSeesawMills(board, humanPlayer) * 90;
+  }
+
+  // 3. Open 2-in-a-row threats and double-mill forks
   const aiThreats = countOpenMillThreats(board, aiPlayer, stillPlacing);
   const humanThreats = countOpenMillThreats(board, humanPlayer, stillPlacing);
-  score += aiThreats * 42 - humanThreats * 48;
+  score += aiThreats.threats * 48 - humanThreats.threats * 56;
+  score += aiThreats.forkNodes * 85 - humanThreats.forkNodes * 95;
 
-  // 4. Mobility & blocked pieces
-  const aiMob = countMobility(board, aiPlayer);
-  const humanMob = countMobility(board, humanPlayer);
-  score += (aiMob - humanMob) * (stillPlacing ? 4 : 11);
+  // 4. Mobility and trapping opponent pieces
+  const aiMob = countMobilityAndBlocked(board, aiPlayer);
+  const humanMob = countMobilityAndBlocked(board, humanPlayer);
+  score += (aiMob.mobility - humanMob.mobility) * (stillPlacing ? 6 : 14);
+  score += (humanMob.blockedPieces - aiMob.blockedPieces) * (stillPlacing ? 10 : 28);
 
-  // 5. Strategic hub control
+  // 5. Strategic hub intersection control
   for (let i = 0; i < board.length; i++) {
     if (board[i] === aiPlayer) score += HUB_WEIGHTS[i] ?? 2;
     else if (board[i] === humanPlayer) score -= HUB_WEIGHTS[i] ?? 2;
@@ -231,6 +281,18 @@ function evaluateBoard(
 interface SearchState {
   board: CellOwner[];
   piecesInHand: Record<Player, number>;
+}
+
+function makeStateKey(
+  state: SearchState,
+  turn: Player,
+  depth: number
+): string {
+  let b = '';
+  for (let i = 0; i < 24; i++) {
+    b += state.board[i] === null ? '0' : String(state.board[i]);
+  }
+  return `${b}|${state.piecesInHand[1]}:${state.piecesInHand[2]}|${turn}|${depth}`;
 }
 
 function simulatePlacement(
@@ -297,112 +359,140 @@ function isTerminalSearchState(
   return null;
 }
 
+interface TTEntry {
+  val: number;
+  flag: 'EXACT' | 'LOWER' | 'UPPER';
+}
+
 function minimax(
   state: SearchState,
   depth: number,
   alpha: number,
   beta: number,
   turn: Player,
-  aiPlayer: Player
+  aiPlayer: Player,
+  tt: Map<string, TTEntry>
 ): number {
   const winner = isTerminalSearchState(state, turn);
   if (winner !== null) {
-    return winner === aiPlayer ? 50000 + depth * 100 : -50000 - depth * 100;
+    return winner === aiPlayer ? 50000 + depth * 120 : -50000 - depth * 120;
   }
   if (depth === 0) {
     return evaluateBoard(state.board, state.piecesInHand, aiPlayer);
   }
 
+  const origAlpha = alpha;
+  const key = makeStateKey(state, turn, depth);
+  const cached = tt.get(key);
+  if (cached) {
+    if (cached.flag === 'EXACT') return cached.val;
+    if (cached.flag === 'LOWER') alpha = Math.max(alpha, cached.val);
+    else if (cached.flag === 'UPPER') beta = Math.min(beta, cached.val);
+    if (alpha >= beta) return cached.val;
+  }
+
   const isMax = turn === aiPlayer;
   const nextTurn = getOpponent(turn);
   const stillPlacing = state.piecesInHand[1] > 0 || state.piecesInHand[2] > 0;
+  let bestVal = isMax ? -Infinity : Infinity;
 
   if (stillPlacing && state.piecesInHand[turn] > 0) {
     const empty = getAllEmptyNodes(state.board);
-    // Order empty nodes: immediate mills first, then opponent-mill blocks, then hubs
     const ordered = empty
       .map((nodeId) => {
         const testBoard = [...state.board];
         testBoard[nodeId] = turn;
         let priority = HUB_WEIGHTS[nodeId] ?? 2;
         if (getFormedMillsAtNode(testBoard, nodeId, turn).length > 0) {
-          priority += 100;
+          priority += 140;
         }
         testBoard[nodeId] = nextTurn;
         if (getFormedMillsAtNode(testBoard, nodeId, nextTurn).length > 0) {
-          priority += 60;
+          priority += 95;
         }
         return { nodeId, priority };
       })
       .sort((a, b) => b.priority - a.priority)
-      .slice(0, 12);
+      .slice(0, 11);
 
-    if (isMax) {
-      let best = -Infinity;
-      for (const { nodeId } of ordered) {
-        const nextState = simulatePlacement(state, nodeId, turn);
-        const val = minimax(nextState, depth - 1, alpha, beta, nextTurn, aiPlayer);
-        best = Math.max(best, val);
+    for (const { nodeId } of ordered) {
+      const nextState = simulatePlacement(state, nodeId, turn);
+      const val = minimax(
+        nextState,
+        depth - 1,
+        alpha,
+        beta,
+        nextTurn,
+        aiPlayer,
+        tt
+      );
+      if (isMax) {
+        bestVal = Math.max(bestVal, val);
         alpha = Math.max(alpha, val);
-        if (beta <= alpha) break;
-      }
-      return best;
-    } else {
-      let best = Infinity;
-      for (const { nodeId } of ordered) {
-        const nextState = simulatePlacement(state, nodeId, turn);
-        const val = minimax(nextState, depth - 1, alpha, beta, nextTurn, aiPlayer);
-        best = Math.min(best, val);
+      } else {
+        bestVal = Math.min(bestVal, val);
         beta = Math.min(beta, val);
-        if (beta <= alpha) break;
       }
-      return best;
-    }
-  }
-
-  const moves = getAllLegalMoves(state.board, turn);
-  if (moves.length === 0) {
-    return isMax ? -50000 - depth * 100 : 50000 + depth * 100;
-  }
-
-  // Order moves: mill-forming moves first
-  const orderedMoves = moves
-    .map((move) => {
-      const testBoard = [...state.board];
-      testBoard[move.from] = null;
-      testBoard[move.to] = turn;
-      let priority = HUB_WEIGHTS[move.to] ?? 2;
-      if (getFormedMillsAtNode(testBoard, move.to, turn).length > 0) {
-        priority += 100;
-      }
-      if (isNodeInMill(state.board, move.from, turn)) {
-        priority += 10; // opening an existing mill can set up re-closing
-      }
-      return { move, priority };
-    })
-    .sort((a, b) => b.priority - a.priority);
-
-  if (isMax) {
-    let best = -Infinity;
-    for (const { move } of orderedMoves) {
-      const nextState = simulateMove(state, move.from, move.to, turn);
-      const val = minimax(nextState, depth - 1, alpha, beta, nextTurn, aiPlayer);
-      best = Math.max(best, val);
-      alpha = Math.max(alpha, val);
       if (beta <= alpha) break;
     }
-    return best;
   } else {
-    let best = Infinity;
+    const moves = getAllLegalMoves(state.board, turn);
+    if (moves.length === 0) {
+      return isMax ? -50000 - depth * 120 : 50000 + depth * 120;
+    }
+
+    const orderedMoves = moves
+      .map((move) => {
+        const testBoard = [...state.board];
+        testBoard[move.from] = null;
+        testBoard[move.to] = turn;
+        let priority = HUB_WEIGHTS[move.to] ?? 2;
+        if (getFormedMillsAtNode(testBoard, move.to, turn).length > 0) {
+          priority += 150;
+        }
+        if (isNodeInMill(state.board, move.from, turn)) {
+          priority += 25;
+        }
+        // Check if destination blocks an opponent mill
+        testBoard[move.to] = nextTurn;
+        if (getFormedMillsAtNode(testBoard, move.to, nextTurn).length > 0) {
+          priority += 65;
+        }
+        return { move, priority };
+      })
+      .sort((a, b) => b.priority - a.priority)
+      .slice(0, 16);
+
     for (const { move } of orderedMoves) {
       const nextState = simulateMove(state, move.from, move.to, turn);
-      const val = minimax(nextState, depth - 1, alpha, beta, nextTurn, aiPlayer);
-      best = Math.min(best, val);
-      beta = Math.min(beta, val);
+      const val = minimax(
+        nextState,
+        depth - 1,
+        alpha,
+        beta,
+        nextTurn,
+        aiPlayer,
+        tt
+      );
+      if (isMax) {
+        bestVal = Math.max(bestVal, val);
+        alpha = Math.max(alpha, val);
+      } else {
+        bestVal = Math.min(bestVal, val);
+        beta = Math.min(beta, val);
+      }
       if (beta <= alpha) break;
     }
-    return best;
   }
+
+  if (tt.size < 12000) {
+    let flag: TTEntry['flag'] = 'EXACT';
+    if (bestVal <= origAlpha) flag = 'UPPER';
+    else if (bestVal >= beta) flag = 'LOWER';
+    tt.set(key, { val: bestVal, flag });
+  }
+
+  return bestVal;
 }
 
 export function chooseAIPlacement(
@@ -415,7 +505,6 @@ export function chooseAIPlacement(
   if (empty.length === 0) return null;
 
   if (difficulty === 'EASY') {
-    // 50% chance to take immediate mill if available
     const millNodes = empty.filter((nodeId) => {
       const b = [...state.board];
       b[nodeId] = aiPlayer;
@@ -424,41 +513,43 @@ export function chooseAIPlacement(
     if (millNodes.length > 0 && Math.random() < 0.55) {
       return pickRandom(millNodes);
     }
-    // 30% chance to block opponent mill
     const blockNodes = empty.filter((nodeId) => {
       const b = [...state.board];
       b[nodeId] = humanPlayer;
       return getFormedMillsAtNode(b, nodeId, humanPlayer).length > 0;
     });
-    if (blockNodes.length > 0 && Math.random() < 0.3) {
+    if (blockNodes.length > 0 && Math.random() < 0.35) {
       return pickRandom(blockNodes);
     }
     return pickRandom(empty);
   }
 
+  const baseState: SearchState = {
+    board: state.board,
+    piecesInHand: state.piecesInHand,
+  };
+  const tt = new Map<string, TTEntry>();
+
   if (difficulty === 'MEDIUM') {
+    // 2-ply tactical search
     let bestScore = -Infinity;
     let bestNodes: number[] = [];
 
     for (const nodeId of empty) {
-      const next = simulatePlacement(
-        { board: state.board, piecesInHand: state.piecesInHand },
-        nodeId,
-        aiPlayer
+      const nextState = simulatePlacement(baseState, nodeId, aiPlayer);
+      const val = minimax(
+        nextState,
+        1,
+        -Infinity,
+        Infinity,
+        humanPlayer,
+        aiPlayer,
+        tt
       );
-      let score = evaluateBoard(next.board, next.piecesInHand, aiPlayer);
-
-      // Bonus for blocking an immediate opponent mill
-      const testHuman = [...state.board];
-      testHuman[nodeId] = humanPlayer;
-      if (getFormedMillsAtNode(testHuman, nodeId, humanPlayer).length > 0) {
-        score += 110;
-      }
-
-      if (score > bestScore) {
-        bestScore = score;
+      if (val > bestScore) {
+        bestScore = val;
         bestNodes = [nodeId];
-      } else if (score === bestScore) {
+      } else if (val === bestScore) {
         bestNodes.push(nodeId);
       }
     }
@@ -466,20 +557,44 @@ export function chooseAIPlacement(
     return pickRandom(bestNodes);
   }
 
-  // HARD: 2-ply minimax with alpha-beta pruning
+  // HARD: 3-to-4 ply deep lookahead with transposition table
+  const depth = empty.length <= 12 ? 3 : 2;
   let bestScore = -Infinity;
   let bestNodes: number[] = [];
-  const baseState: SearchState = {
-    board: state.board,
-    piecesInHand: state.piecesInHand,
-  };
 
-  for (const nodeId of empty) {
+  // Order root candidates so alpha-beta prunes early
+  const orderedRoot = empty
+    .map((nodeId) => {
+      const testBoard = [...state.board];
+      testBoard[nodeId] = aiPlayer;
+      let priority = HUB_WEIGHTS[nodeId] ?? 2;
+      if (getFormedMillsAtNode(testBoard, nodeId, aiPlayer).length > 0) {
+        priority += 150;
+      }
+      testBoard[nodeId] = humanPlayer;
+      if (getFormedMillsAtNode(testBoard, nodeId, humanPlayer).length > 0) {
+        priority += 95;
+      }
+      return { nodeId, priority };
+    })
+    .sort((a, b) => b.priority - a.priority);
+
+  let alpha = -Infinity;
+  for (const { nodeId } of orderedRoot) {
     const nextState = simulatePlacement(baseState, nodeId, aiPlayer);
-    const val = minimax(nextState, 2, -Infinity, Infinity, humanPlayer, aiPlayer);
+    const val = minimax(
+      nextState,
+      depth,
+      alpha,
+      Infinity,
+      humanPlayer,
+      aiPlayer,
+      tt
+    );
     if (val > bestScore) {
       bestScore = val;
       bestNodes = [nodeId];
+      alpha = Math.max(alpha, val);
     } else if (val === bestScore) {
       bestNodes.push(nodeId);
     }
@@ -510,30 +625,32 @@ export function chooseAIMove(
     return pickRandom(moves);
   }
 
+  const baseState: SearchState = {
+    board: state.board,
+    piecesInHand: state.piecesInHand,
+  };
+  const tt = new Map<string, TTEntry>();
+
   if (difficulty === 'MEDIUM') {
+    // 2-ply lookahead
     let bestScore = -Infinity;
     let bestMoves: AIMovePair[] = [];
-    const baseState: SearchState = {
-      board: state.board,
-      piecesInHand: state.piecesInHand,
-    };
 
     for (const move of moves) {
       const nextState = simulateMove(baseState, move.from, move.to, aiPlayer);
-      let score = evaluateBoard(nextState.board, nextState.piecesInHand, aiPlayer);
-
-      // Slight bonus if move forms a mill immediately
-      const testBoard = [...state.board];
-      testBoard[move.from] = null;
-      testBoard[move.to] = aiPlayer;
-      if (getFormedMillsAtNode(testBoard, move.to, aiPlayer).length > 0) {
-        score += 140;
-      }
-
-      if (score > bestScore) {
-        bestScore = score;
+      const val = minimax(
+        nextState,
+        1,
+        -Infinity,
+        Infinity,
+        humanPlayer,
+        aiPlayer,
+        tt
+      );
+      if (val > bestScore) {
+        bestScore = val;
         bestMoves = [move];
-      } else if (score === bestScore) {
+      } else if (val === bestScore) {
         bestMoves.push(move);
       }
     }
@@ -541,28 +658,43 @@ export function chooseAIMove(
     return pickRandom(bestMoves);
   }
 
-  // HARD: 3-ply minimax (or 2-ply if many legal moves)
-  const depth = moves.length > 16 ? 2 : 3;
+  // HARD: 4-ply alpha-beta (or 5-ply when fewer moves remain) with move ordering & TT
+  const depth = moves.length <= 10 ? 4 : 3;
+  const orderedRoot = moves
+    .map((move) => {
+      const testBoard = [...state.board];
+      testBoard[move.from] = null;
+      testBoard[move.to] = aiPlayer;
+      let priority = HUB_WEIGHTS[move.to] ?? 2;
+      if (getFormedMillsAtNode(testBoard, move.to, aiPlayer).length > 0) {
+        priority += 160;
+      }
+      if (isNodeInMill(state.board, move.from, aiPlayer)) {
+        priority += 25;
+      }
+      return { move, priority };
+    })
+    .sort((a, b) => b.priority - a.priority);
+
   let bestScore = -Infinity;
   let bestMoves: AIMovePair[] = [];
-  const baseState: SearchState = {
-    board: state.board,
-    piecesInHand: state.piecesInHand,
-  };
+  let alpha = -Infinity;
 
-  for (const move of moves) {
+  for (const { move } of orderedRoot) {
     const nextState = simulateMove(baseState, move.from, move.to, aiPlayer);
     const val = minimax(
       nextState,
       depth,
-      -Infinity,
+      alpha,
       Infinity,
       humanPlayer,
-      aiPlayer
+      aiPlayer,
+      tt
     );
     if (val > bestScore) {
       bestScore = val;
       bestMoves = [move];
+      alpha = Math.max(alpha, val);
     } else if (val === bestScore) {
       bestMoves.push(move);
     }

@@ -264,10 +264,10 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-dvh flex flex-col text-[#F5F2EB] selection:bg-amber-400/30">
+    <div className="relative min-h-dvh flex flex-col text-[#F1F5F9] selection:bg-cyan-400/30">
       {/* Custom Background Image + Contrast Scrim */}
       <div
-        className="fixed inset-0 -z-10 overflow-hidden bg-[#12100e] pointer-events-none"
+        className="fixed inset-0 -z-10 overflow-hidden bg-[#0B1120] pointer-events-none"
         aria-hidden="true"
       >
         <img
@@ -276,17 +276,17 @@ export default function App() {
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/40 to-black/65" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#070D1D]/70 via-[#091226]/50 to-[#060B18]/75" />
       </div>
 
       {/* Compact Header Bar */}
-      <header className="w-full border-b border-white/10 bg-[#161412]/75 backdrop-blur-md">
+      <header className="w-full border-b border-cyan-300/15 bg-[#0E1629]/82 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-13 sm:h-15 flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2.5 min-w-0">
-            <h1 className="font-display font-extrabold text-lg sm:text-xl tracking-tight text-[#F5F2EB] whitespace-nowrap shrink-0">
+            <h1 className="font-display font-extrabold text-lg sm:text-xl tracking-tight text-cyan-300 whitespace-nowrap shrink-0">
               RajanTigri
             </h1>
-            <span className="hidden sm:inline text-xs text-[#9E968B] whitespace-nowrap">
+            <span className="hidden sm:inline text-xs text-[#94A3B8] whitespace-nowrap">
               {modeSubtitle}
             </span>
           </div>
@@ -295,7 +295,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleToggleSound}
-              className="min-h-[44px] min-w-[44px] px-2 rounded-xl text-[#C5BEB2] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] px-2 rounded-xl text-[#CBD5E1] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
               aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
               title={soundEnabled ? 'Mute sound' : 'Unmute sound'}
             >
@@ -311,7 +311,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
-              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#D6CFC3] hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#CBD5E1] hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <BookOpen className="w-4 h-4" />
               <span>Rules</span>
@@ -320,7 +320,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleRestart}
-              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-amber-400 text-[#141312] font-semibold text-xs sm:text-sm hover:bg-amber-300 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs sm:text-sm hover:bg-cyan-300 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-4 h-4" />
               <span>
@@ -356,11 +356,11 @@ export default function App() {
           </div>
 
           {/* Mobile Turn Prompt Strip */}
-          <div className="lg:hidden px-3 py-2 rounded-xl bg-[#1D1B18] border border-white/10 flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#EAE3D5] truncate">
+          <div className="lg:hidden px-3 py-2 rounded-xl bg-[#10192D]/90 border border-cyan-300/15 flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#E2E8F0] truncate">
               {turnGuidance}
             </p>
-            <span className="text-[11px] font-mono-num text-[#9E968B] whitespace-nowrap shrink-0">
+            <span className="text-[11px] font-mono-num text-cyan-300/80 whitespace-nowrap shrink-0">
               {phaseLabel}
             </span>
           </div>
@@ -388,7 +388,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleOpenModeSetup}
-                className="min-h-[44px] rounded-xl border border-white/15 bg-[#1D1B18] text-xs font-semibold text-[#EAE3D5] hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-cyan-300/20 bg-[#10192D]/90 text-xs font-semibold text-[#E2E8F0] hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 <span>
@@ -399,7 +399,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleRestart}
-                className="min-h-[44px] rounded-xl border border-amber-400/40 bg-amber-400/15 text-xs font-semibold text-amber-200 hover:bg-amber-400/25 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-cyan-400/40 bg-cyan-400/15 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/25 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Restart Game</span>
@@ -428,14 +428,14 @@ export default function App() {
             />
 
             {/* Turn & Phase Prompt Card */}
-            <div className="rounded-2xl border border-white/10 bg-[#1B1A18] p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#9E968B]">
+            <div className="rounded-2xl border border-cyan-300/15 bg-[#10192D]/90 p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs text-cyan-300/80">
                 <span>{phaseLabel}</span>
                 <span className="font-mono-num">
                   Move {gameState.moveCount}
                 </span>
               </div>
-              <p className="text-sm font-medium text-[#F5F2EB] leading-snug">
+              <p className="text-sm font-medium text-[#F1F5F9] leading-snug">
                 {turnGuidance}
               </p>
             </div>
@@ -457,7 +457,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleOpenModeSetup}
-                className="min-h-[44px] rounded-xl border border-white/15 bg-[#1D1B18] text-sm font-semibold text-[#EAE3D5] hover:bg-white/10 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-cyan-300/20 bg-[#10192D]/90 text-sm font-semibold text-[#E2E8F0] hover:bg-white/10 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 <span>Mode</span>
@@ -466,7 +466,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleRestart}
-                className="min-h-[44px] rounded-xl border border-amber-400/40 bg-amber-400/15 text-sm font-semibold text-amber-200 hover:bg-amber-400/25 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-cyan-400/40 bg-cyan-400/15 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/25 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Restart</span>
@@ -474,9 +474,9 @@ export default function App() {
             </div>
 
             {/* Recent Moves Log */}
-            <div className="rounded-2xl border border-white/10 bg-[#1B1A18] p-4">
-              <div className="flex items-center justify-between text-xs text-[#9E968B] mb-2">
-                <span className="font-semibold text-[#D6CFC3]">
+            <div className="rounded-2xl border border-cyan-300/15 bg-[#10192D]/90 p-4">
+              <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-2">
+                <span className="font-semibold text-[#CBD5E1]">
                   Recent Moves
                 </span>
                 <span className="font-mono-num">
@@ -484,7 +484,7 @@ export default function App() {
                 </span>
               </div>
               {gameState.history.length === 0 ? (
-                <p className="text-xs text-[#7E776E]">
+                <p className="text-xs text-[#64748B]">
                   {mode === 'VS_COMPUTER'
                     ? 'No moves yet. Place your first piece to start.'
                     : 'No moves yet. Player 1 starts by placing a piece.'}
@@ -494,7 +494,7 @@ export default function App() {
                   {gameState.history.slice(0, 8).map((item) => (
                     <li
                       key={item.id}
-                      className="text-xs text-[#B6AEA2] flex items-center justify-between gap-2 py-1 border-b border-white/5 last:border-none"
+                      className="text-xs text-[#CBD5E1]/85 flex items-center justify-between gap-2 py-1 border-b border-white/5 last:border-none"
                     >
                       <span>
                         <strong
@@ -516,7 +516,7 @@ export default function App() {
                         {item.action === 'REMOVE' && `removed ${item.to}`}
                       </span>
                       {item.formedMill && (
-                        <span className="text-[11px] font-medium text-amber-300 whitespace-nowrap">
+                        <span className="text-[11px] font-medium text-cyan-300 whitespace-nowrap">
                           Mill
                         </span>
                       )}

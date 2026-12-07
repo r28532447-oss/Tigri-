@@ -51,12 +51,12 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
   }
 
   const activeBorder = isWinner
-    ? 'border-amber-400/80 bg-[#25221C]'
+    ? 'border-cyan-400/80 bg-[#132238]'
     : isCurrentTurn
       ? isP1
-        ? 'border-[#E05240]/75 bg-[#241E1C]'
-        : 'border-[#4C82EB]/75 bg-[#1B202A]'
-      : 'border-white/10 bg-[#1B1A18] opacity-80';
+        ? 'border-[#E05240]/80 bg-[#1D1626]'
+        : 'border-[#4C82EB]/80 bg-[#121D35]'
+      : 'border-cyan-300/15 bg-[#10192D]/90 opacity-85';
 
   return (
     <div
@@ -98,20 +98,20 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="font-display font-bold text-sm sm:text-base text-[#F5F2EB] whitespace-nowrap">
+              <span className="font-display font-bold text-sm sm:text-base text-[#F1F5F9] whitespace-nowrap">
                 {displayName}
               </span>
               {isComputer && (
                 <Bot
-                  className="w-3.5 h-3.5 text-[#93B8FF] shrink-0"
+                  className="w-3.5 h-3.5 text-cyan-300 shrink-0"
                   aria-hidden="true"
                 />
               )}
-              <span className="text-xs text-[#A8A095] whitespace-nowrap">
+              <span className="text-xs text-[#94A3B8] whitespace-nowrap">
                 {displaySub}
               </span>
             </div>
-            <div className="text-xs text-[#B6AEA2] flex items-center gap-1.5 whitespace-nowrap">
+            <div className="text-xs text-[#CBD5E1]/80 flex items-center gap-1.5 whitespace-nowrap">
               <span className="font-mono-num">
                 {totalRemaining} {totalRemaining === 1 ? 'piece' : 'pieces'} left
               </span>
@@ -132,17 +132,17 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
           <div
             className={`text-xs sm:text-sm font-semibold whitespace-nowrap ${
               isWinner
-                ? 'text-amber-300'
+                ? 'text-cyan-300'
                 : isCurrentTurn
                   ? isP1
                     ? 'text-[#FCA59A]'
                     : 'text-[#93B8FF]'
-                  : 'text-[#7E776E]'
+                  : 'text-[#64748B]'
             }`}
           >
             {turnLabel}
           </div>
-          <div className="text-[11px] text-[#9E968B] font-mono-num whitespace-nowrap">
+          <div className="text-[11px] text-[#94A3B8] font-mono-num whitespace-nowrap">
             {piecesInHand > 0
               ? `To place: ${piecesInHand}`
               : `Removed: ${captures}`}

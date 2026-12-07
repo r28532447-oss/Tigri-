@@ -45,20 +45,20 @@ export const PWAInstallButton: React.FC = () => {
             onClick={() => setShowIOSGuide(false)}
           >
             <div
-              className="w-full max-w-sm rounded-2xl bg-[#1D1B18] border border-white/15 p-5 shadow-2xl"
+              className="w-full max-w-sm rounded-2xl bg-[#0E1629] border border-cyan-300/20 p-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
+              <h3 className="font-display text-lg font-bold text-[#F1F5F9]">
                 Install RajanTigri
               </h3>
-              <p className="mt-2 text-sm text-[#B6AEA2] leading-relaxed">
+              <p className="mt-2 text-sm text-[#94A3B8] leading-relaxed">
                 1. Tap the <strong>Share</strong> icon in Safari.<br />
                 2. Tap <strong>Add to Home Screen</strong>.
               </p>
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-4 w-full min-h-[44px] rounded-xl bg-amber-400 text-[#141312] font-semibold text-sm hover:bg-amber-300 transition-colors"
+                className="mt-4 w-full min-h-[44px] rounded-xl bg-cyan-400 text-[#07101F] font-semibold text-sm hover:bg-cyan-300 transition-colors"
               >
                 Got it
               </button>

@@ -56,19 +56,19 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/35 to-black/55" />
       </div>
 
-      <div className="relative w-full max-w-md rounded-3xl bg-[#161412]/84 backdrop-blur-md border border-white/15 shadow-2xl p-5 sm:p-6">
+      <div className="relative w-full max-w-md rounded-3xl bg-[#0E1629]/86 backdrop-blur-md border border-cyan-300/20 shadow-2xl p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+            <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
               RajanTigri · Nine Men&apos;s Morris
             </div>
             <h2
               id="mode-setup-title"
-              className="mt-1 font-display text-2xl font-extrabold text-[#F5F2EB]"
+              className="mt-1 font-display text-2xl font-extrabold text-[#F1F5F9]"
             >
               Choose How to Play
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#B6AEA2]">
+            <p className="mt-1 text-xs sm:text-sm text-[#94A3B8]">
               Play solo against the Computer or with a friend on this device.
             </p>
           </div>
@@ -76,7 +76,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] min-w-[44px] -mr-1 -mt-1 flex items-center justify-center rounded-xl text-[#B6AEA2] hover:text-white hover:bg-white/10 transition-colors"
+              className="min-h-[44px] min-w-[44px] -mr-1 -mt-1 flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-white hover:bg-white/10 transition-colors"
               aria-label="Close mode settings"
             >
               <X className="w-5 h-5" />
@@ -91,37 +91,37 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
             onClick={() => onSelectMode('VS_COMPUTER')}
             className={`w-full text-left rounded-2xl border p-3.5 sm:p-4 transition-all flex items-center gap-3.5 min-h-[68px] ${
               selectedMode === 'VS_COMPUTER'
-                ? 'border-amber-400/80 bg-amber-400/12 shadow-[0_0_0_1px_rgba(251,191,36,0.25)]'
-                : 'border-white/10 bg-[#151311]/70 hover:bg-white/5'
+                ? 'border-cyan-400/80 bg-cyan-400/12 shadow-[0_0_0_1px_rgba(34,211,238,0.25)]'
+                : 'border-white/10 bg-[#091020]/70 hover:bg-white/5'
             }`}
           >
             <div
               className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border ${
                 selectedMode === 'VS_COMPUTER'
-                  ? 'bg-amber-400 text-[#141312] border-amber-300'
-                  : 'bg-white/5 text-[#D6CFC3] border-white/10'
+                  ? 'bg-cyan-400 text-[#07101F] border-cyan-300'
+                  : 'bg-white/5 text-[#CBD5E1] border-white/10'
               }`}
             >
               <Bot className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-display font-bold text-base text-[#F5F2EB]">
+                <span className="font-display font-bold text-base text-[#F1F5F9]">
                   1 Player · vs Computer
                 </span>
                 <span
                   className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                     selectedMode === 'VS_COMPUTER'
-                      ? 'border-amber-400'
+                      ? 'border-cyan-400'
                       : 'border-white/30'
                   }`}
                 >
                   {selectedMode === 'VS_COMPUTER' && (
-                    <span className="w-2 h-2 rounded-full bg-amber-400" />
+                    <span className="w-2 h-2 rounded-full bg-cyan-400" />
                   )}
                 </span>
               </div>
-              <p className="text-xs text-[#B6AEA2] mt-0.5">
+              <p className="text-xs text-[#94A3B8] mt-0.5">
                 Play solo — you (Crimson) vs Computer (Cobalt).
               </p>
             </div>
@@ -132,37 +132,37 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
             onClick={() => onSelectMode('TWO_PLAYER')}
             className={`w-full text-left rounded-2xl border p-3.5 sm:p-4 transition-all flex items-center gap-3.5 min-h-[68px] ${
               selectedMode === 'TWO_PLAYER'
-                ? 'border-amber-400/80 bg-amber-400/12 shadow-[0_0_0_1px_rgba(251,191,36,0.25)]'
-                : 'border-white/10 bg-[#151311]/70 hover:bg-white/5'
+                ? 'border-cyan-400/80 bg-cyan-400/12 shadow-[0_0_0_1px_rgba(34,211,238,0.25)]'
+                : 'border-white/10 bg-[#091020]/70 hover:bg-white/5'
             }`}
           >
             <div
               className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border ${
                 selectedMode === 'TWO_PLAYER'
-                  ? 'bg-amber-400 text-[#141312] border-amber-300'
-                  : 'bg-white/5 text-[#D6CFC3] border-white/10'
+                  ? 'bg-cyan-400 text-[#07101F] border-cyan-300'
+                  : 'bg-white/5 text-[#CBD5E1] border-white/10'
               }`}
             >
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-display font-bold text-base text-[#F5F2EB]">
+                <span className="font-display font-bold text-base text-[#F1F5F9]">
                   2 Players · Pass &amp; Play
                 </span>
                 <span
                   className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                     selectedMode === 'TWO_PLAYER'
-                      ? 'border-amber-400'
+                      ? 'border-cyan-400'
                       : 'border-white/30'
                   }`}
                 >
                   {selectedMode === 'TWO_PLAYER' && (
-                    <span className="w-2 h-2 rounded-full bg-amber-400" />
+                    <span className="w-2 h-2 rounded-full bg-cyan-400" />
                   )}
                 </span>
               </div>
-              <p className="text-xs text-[#B6AEA2] mt-0.5">
+              <p className="text-xs text-[#94A3B8] mt-0.5">
                 Take turns with a friend on the same phone.
               </p>
             </div>
@@ -172,7 +172,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
         {/* Computer Difficulty Selector */}
         {selectedMode === 'VS_COMPUTER' && (
           <div className="mt-4 pt-4 border-t border-white/10">
-            <div className="text-xs font-semibold text-[#D6CFC3] mb-2">
+            <div className="text-xs font-semibold text-[#CBD5E1] mb-2">
               Computer Difficulty
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -185,8 +185,8 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
                     onClick={() => onSelectDifficulty(diff.value)}
                     className={`min-h-[48px] rounded-xl border px-2 py-1.5 text-center transition-all ${
                       active
-                        ? 'border-amber-400 bg-amber-400/20 text-amber-200'
-                        : 'border-white/10 bg-[#151311]/70 text-[#B6AEA2] hover:text-white hover:bg-white/5'
+                        ? 'border-cyan-400 bg-cyan-400/20 text-cyan-200'
+                        : 'border-white/10 bg-[#091020]/70 text-[#94A3B8] hover:text-white hover:bg-white/5'
                     }`}
                   >
                     <div className="text-xs sm:text-sm font-bold leading-tight">
@@ -205,7 +205,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
         <button
           type="button"
           onClick={onStartGame}
-          className="mt-5 w-full min-h-[48px] rounded-xl bg-amber-400 text-[#141312] font-bold text-sm sm:text-base hover:bg-amber-300 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+          className="mt-5 w-full min-h-[48px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm sm:text-base hover:bg-cyan-300 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
         >
           <Play className="w-4 h-4 fill-current" />
           <span>Start Match</span>

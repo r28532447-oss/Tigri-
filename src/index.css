@@ -10,8 +10,8 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #141312;
-    color: #f5f2eb;
+    background-color: #0b1120;
+    color: #f1f5f9;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
   }
