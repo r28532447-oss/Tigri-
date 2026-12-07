@@ -1,37 +1,36 @@
-# Tigri — Android APK Build Guide
+# Tigri — Android & Google Play Store Guide
 
-Your project is pre-configured with **Capacitor** (`capacitor.config.json`), relative Vite asset paths (`base: './'`), and a **GitHub Actions cloud APK workflow** (`.github/workflows/build-apk.yml`).
-
----
-
-## Option A: Using Only an Android Phone (No Computer Needed)
-
-### 1. Download Your Source Code as a ZIP on Android
-1. Open **Google AI Studio** in **Chrome** on your Android phone.
-2. Tap Chrome's **three-dot menu (`⋮`)** in the top-right and turn on **Desktop site** (this reveals the full top toolbar if hidden on mobile).
-3. Tap the **Download app** icon in the top-right toolbar of Google AI Studio to save the full project `.zip` file to your phone's **Downloads** folder.
-   - *Tip*: You can also use **Save to GitHub** directly from that same toolbar to push the code straight to a GitHub repository from your phone.
-
-### 2. Build the Android APK in the Cloud (Free via GitHub Actions)
-1. Create a free account at **github.com** in Chrome on your phone (if you don't have one).
-2. Create a new repository on GitHub (or use **Save to GitHub** in Google AI Studio).
-3. If you downloaded the `.zip`, extract it in your Android **Files** app, then on GitHub tap **Add file > Upload files** (with **Desktop site** enabled in Chrome) and upload all files including the `.github` folder.
-4. Open your repository's **Actions** tab on GitHub and select **Build Android APK** (tap **Run workflow** if it hasn't started automatically).
-5. Wait ~3–5 minutes for the green checkmark, then tap the completed run and download **`3-in-a-row-debug-apk`** under **Artifacts**.
-6. Extract that artifact ZIP in your Android **Files** app and tap **`app-debug.apk`** to install it on your Android phone (allow **Install unknown apps** for Chrome/Files if prompted).
+Your project is pre-configured with **PWA** (`manifest.webmanifest`), **Privacy Policy** (`https://tigri-loyc.vercel.app/privacy.html`), **Capacitor** (`capacitor.config.json`, `appId: com.tigri.game`), and **GitHub Actions** (`.github/workflows/build-apk.yml`).
 
 ---
 
-## Option B: Using a Computer (Local Build)
-Make sure you have **Node.js (v24+)** and **Android Studio** (with Android SDK) installed:
+## Publishing to Google Play Store (Phone-Friendly)
 
-```bash
-npm install
-npm run build
-npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
-npx cap add android
-npx cap sync android
-npx cap open android
-```
+Google Play Store requires a **signed `.aab` (Android App Bundle)** and a **Google Play Console** account ($25 one-time registration fee).
 
-Then in Android Studio choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**, or run `./gradlew assembleDebug` inside `android/`.
+### Step 1: Sync Latest Code
+1. Push/sync your latest changes from Google AI Studio to GitHub (`r28532447-oss/Tigri-`).
+2. Confirm your live site (`https://tigri-loyc.vercel.app`) and Privacy Policy (`https://tigri-loyc.vercel.app/privacy.html`) are updated.
+
+### Step 2: Generate Signed `.aab` on Your Phone (PWABuilder)
+1. Open **https://www.pwabuilder.com** in Chrome on your phone.
+2. Enter `https://tigri-loyc.vercel.app` and tap **Start**.
+3. Tap **Package for Stores** > **Android** > **Generate Package**.
+4. Download the ZIP — it contains:
+   - Your **signed `.aab` file** (ready to upload to Play Console)
+   - Your **`signing.keystore` & passwords** (save these safely in Google Drive — you need the same keystore for future updates!)
+   - **`assetlinks.json`** (add to `/public/.well-known/assetlinks.json` so the app opens full-screen without a browser bar).
+
+### Step 3: Upload to Google Play Console
+1. Register/open **https://play.google.com/console** ($25 one-time fee).
+2. Tap **Create app** -> Name: **Tigri**, Category: **Game (Board)**, Free.
+3. Complete the Play Console checklist:
+   - **Privacy Policy**: `https://tigri-loyc.vercel.app/privacy.html`
+   - **App Icon**: `public/pwa-512x512.png` (512x512)
+   - **Feature Graphic**: 1024x500 banner + at least 2 phone screenshots
+   - **Production / Closed Testing**: Upload the `.aab` file (new personal Play Console accounts require 12 testers for 14 days in Closed Testing before Production).
+
+---
+
+## Testing APK Directly on Your Phone (Free)
+Open your GitHub repository's **Actions** tab (`Build Android APK & Play Store AAB`) and download **`tigri-debug-apk`** from **Artifacts**.

@@ -37,12 +37,26 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="mode-setup-title"
     >
-      <div className="w-full max-w-md rounded-3xl bg-[#1D1B18] border border-white/15 shadow-2xl p-5 sm:p-6">
+      {/* Settings screen custom background photo */}
+      <div
+        className="fixed inset-0 -z-10 overflow-hidden bg-[#12100e] pointer-events-none"
+        aria-hidden="true"
+      >
+        <img
+          src="./assets/aistudio/image_search_1796637193396_c0581327.jpg"
+          alt=""
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/35 to-black/55" />
+      </div>
+
+      <div className="relative w-full max-w-md rounded-3xl bg-[#161412]/84 backdrop-blur-md border border-white/15 shadow-2xl p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">
