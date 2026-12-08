@@ -10,10 +10,17 @@ interface PWAInstallButtonProps {
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   variant = 'header',
 }) => {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    isIOS,
+    isGoogleApp,
+    canShowDownload,
+    install,
+  } = usePWAInstall();
   const [showInstallGuide, setShowInstallGuide] = useState(false);
 
-  if (isInstalled) {
+  if (isInstalled || !canShowDownload) {
     return null;
   }
 
@@ -67,35 +74,33 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             </h3>
             {isIOS ? (
               <p className="mt-2 text-sm text-[#94A3B8] leading-relaxed">
-                1. Tap the <strong>Share</strong> icon in Safari.
+                1. Tap the <strong>Share</strong> icon.
                 <br />
                 2. Tap <strong>Add to Home Screen</strong>.
               </p>
+            ) : isGoogleApp ? (
+              <p className="mt-2 text-sm text-[#94A3B8] leading-relaxed">
+                1. Browser me <strong>⋮ (3 dots)</strong> →{' '}
+                <strong>Open in Chrome</strong> par tap karein.
+                <br />
+                2. Chrome me <strong>⋮</strong> → <strong>Install app</strong>{' '}
+                ya <strong>Add to Home screen</strong> chunein.
+              </p>
             ) : (
-              <div className="mt-3 space-y-3">
-                <a
-                  href="https://github.com/r28532447-oss/Tigri-/releases/latest/download/RajanTigri.apk"
-                  download="RajanTigri.apk"
-                  onClick={() =>
-                    trackEvent('download_apk_clicked', { source: variant })
-                  }
-                  className="w-full min-h-[46px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300 transition-colors flex items-center justify-center gap-2 px-4"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Android APK</span>
-                </a>
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
-                  Ya browser ke upar <strong>⋮ (3 dots menu)</strong> →{' '}
-                  <strong>Install app / Add to Home screen</strong> chunein.
-                </p>
-              </div>
+              <p className="mt-2 text-sm text-[#94A3B8] leading-relaxed">
+                1. Chrome ke upar right side me{' '}
+                <strong>⋮ (3 dots menu)</strong> par tap karein.
+                <br />
+                2. <strong>Install app</strong> ya{' '}
+                <strong>Add to Home screen</strong> chunein.
+              </p>
             )}
             <button
               type="button"
               onClick={() => setShowInstallGuide(false)}
-              className="mt-4 w-full min-h-[44px] rounded-xl bg-white/10 text-[#F1F5F9] font-semibold text-sm hover:bg-white/15 transition-colors"
+              className="mt-4 w-full min-h-[44px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300 transition-colors"
             >
-              Close
+              Got it
             </button>
           </div>
         </div>

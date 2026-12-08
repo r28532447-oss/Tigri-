@@ -12,7 +12,8 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
   open,
   onPlayOnline,
 }) => {
-  const { isInstallable, isIOS, install } = usePWAInstall();
+  const { isInstallable, isIOS, isGoogleApp, canShowDownload, install } =
+    usePWAInstall();
   const [showInstallGuide, setShowInstallGuide] = useState(false);
 
   if (!open) return null;
@@ -71,37 +72,49 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
         </div>
 
         <div className="mt-5 space-y-3">
-          {/* Option 1: Download App */}
-          <button
-            type="button"
-            onClick={handleDownloadApp}
-            className="w-full text-left rounded-2xl border border-cyan-400/60 bg-cyan-400/15 hover:bg-cyan-400/22 active:scale-[0.99] p-4 transition-all flex items-center gap-3.5 min-h-[76px]"
-          >
-            <div className="w-12 h-12 rounded-xl bg-cyan-400 text-[#07101F] flex items-center justify-center shrink-0 shadow-sm">
-              <Download className="w-6 h-6" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="font-display font-bold text-base sm:text-lg text-[#F1F5F9]">
-                1. Download App
+          {/* Option 1: Download App (shown only on Google & Chrome) */}
+          {canShowDownload && (
+            <button
+              type="button"
+              onClick={handleDownloadApp}
+              className="w-full text-left rounded-2xl border border-cyan-400/60 bg-cyan-400/15 hover:bg-cyan-400/22 active:scale-[0.99] p-4 transition-all flex items-center gap-3.5 min-h-[76px]"
+            >
+              <div className="w-12 h-12 rounded-xl bg-cyan-400 text-[#07101F] flex items-center justify-center shrink-0 shadow-sm">
+                <Download className="w-6 h-6" />
               </div>
-              <p className="text-xs sm:text-sm text-[#CBD5E1]/85 mt-0.5">
-                Install RajanTigri on your phone home screen
-              </p>
-            </div>
-          </button>
+              <div className="min-w-0 flex-1">
+                <div className="font-display font-bold text-base sm:text-lg text-[#F1F5F9]">
+                  1. Download App
+                </div>
+                <p className="text-xs sm:text-sm text-[#CBD5E1]/85 mt-0.5">
+                  Install RajanTigri on your phone home screen
+                </p>
+              </div>
+            </button>
+          )}
 
-          {/* Option 2: Play Online */}
+          {/* Option 2 / Only Option: Play Online */}
           <button
             type="button"
             onClick={onPlayOnline}
-            className="w-full text-left rounded-2xl border border-white/15 bg-[#091020]/80 hover:bg-white/10 active:scale-[0.99] p-4 transition-all flex items-center gap-3.5 min-h-[76px]"
+            className={`w-full text-left rounded-2xl border p-4 transition-all flex items-center gap-3.5 min-h-[76px] active:scale-[0.99] ${
+              canShowDownload
+                ? 'border-white/15 bg-[#091020]/80 hover:bg-white/10'
+                : 'border-cyan-400/60 bg-cyan-400/15 hover:bg-cyan-400/22'
+            }`}
           >
-            <div className="w-12 h-12 rounded-xl bg-white/10 text-cyan-300 border border-cyan-300/25 flex items-center justify-center shrink-0">
+            <div
+              className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                canShowDownload
+                  ? 'bg-white/10 text-cyan-300 border border-cyan-300/25'
+                  : 'bg-cyan-400 text-[#07101F] shadow-sm'
+              }`}
+            >
               <Globe className="w-6 h-6" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="font-display font-bold text-base sm:text-lg text-[#F1F5F9]">
-                2. Play Online
+                {canShowDownload ? '2. Play Online' : 'Play Online'}
               </div>
               <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
                 Play right now in browser (vs Computer or 2 Players)
@@ -111,7 +124,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
         </div>
       </div>
 
-      {showInstallGuide && (
+      {showInstallGuide && canShowDownload && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
           role="dialog"
@@ -124,7 +137,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-lg font-bold text-[#F1F5F9]">
-                Download / Install RajanTigri
+                Install RajanTigri App
               </h3>
               <button
                 type="button"
@@ -137,41 +150,35 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
             </div>
             {isIOS ? (
               <p className="mt-2 text-sm text-[#CBD5E1] leading-relaxed">
-                1. Safari me neeche <strong>Share</strong> icon dabayein.
+                1. Safari/Chrome me <strong>Share</strong> icon dabayein.
                 <br />
                 2. <strong>Add to Home Screen</strong> chunein.
               </p>
+            ) : isGoogleApp ? (
+              <p className="mt-2 text-sm text-[#CBD5E1] leading-relaxed">
+                1. Browser me <strong>⋮ (3 dots)</strong> →{' '}
+                <strong>Open in Chrome</strong> par tap karein.
+                <br />
+                2. Chrome me <strong>⋮</strong> → <strong>Install app</strong>{' '}
+                ya <strong>Add to Home screen</strong> chunein.
+              </p>
             ) : (
-              <div className="mt-3 space-y-3">
-                <a
-                  href="https://github.com/r28532447-oss/Tigri-/releases/latest/download/RajanTigri.apk"
-                  download="RajanTigri.apk"
-                  onClick={() =>
-                    trackEvent('download_apk_clicked', {
-                      source: 'entry_modal',
-                    })
-                  }
-                  className="w-full min-h-[48px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300 transition-colors flex items-center justify-center gap-2 px-4"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Android APK</span>
-                </a>
-                <p className="text-xs text-[#94A3B8] leading-relaxed">
-                  Ya browser ke upar <strong>⋮ (3 dots)</strong> →{' '}
-                  <strong>Install app / Add to Home screen</strong> dabayein.
-                </p>
-              </div>
+              <p className="mt-2 text-sm text-[#CBD5E1] leading-relaxed">
+                1. Chrome ke upar right side me <strong>⋮ (3 dots menu)</strong>{' '}
+                par tap karein.
+                <br />
+                2. <strong>Install app</strong> ya{' '}
+                <strong>Add to Home screen</strong> chunein.
+              </p>
             )}
             <div className="mt-4 flex flex-col gap-2">
-              {isIOS && (
-                <button
-                  type="button"
-                  onClick={() => setShowInstallGuide(false)}
-                  className="w-full min-h-[44px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300"
-                >
-                  OK
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowInstallGuide(false)}
+                className="w-full min-h-[44px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300"
+              >
+                Got it
+              </button>
               <button
                 type="button"
                 onClick={() => {
