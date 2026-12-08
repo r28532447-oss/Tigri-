@@ -65,20 +65,25 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk RajanTigri.apk
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest RajanTigri.apk --clobber
+            gh release edit latest --latest
           else
             gh release create latest RajanTigri.apk \
+              --latest \
               --title "RajanTigri Android App" \
               --notes "Direct Android APK download for RajanTigri."
           fi
 
       - name: Build Signed Play Store AAB (when keystore secrets are set)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Skipping signed AAB build because KEYSTORE_BASE64 is not configured."
+            exit 0
+          fi
           echo "$KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
           cd android
           ./gradlew bundleRelease \
@@ -88,8 +93,9 @@ jobs:
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload Play Store AAB artifact
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: tigri-playstore-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: ignore
+
