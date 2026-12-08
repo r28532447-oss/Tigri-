@@ -52,18 +52,18 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
       aria-labelledby="welcome-name-title"
     >
       <div
-        className="fixed inset-0 bg-[#060B18]/88 backdrop-blur-md"
+        className="fixed inset-0 bg-[#040812]/90 backdrop-blur-md"
         aria-hidden="true"
       />
 
-      <div className="relative w-full max-w-md rounded-3xl bg-[#0E1629] border border-cyan-300/25 shadow-2xl p-6 space-y-4">
+      <div className="relative w-full max-w-md rounded-3xl futuristic-surface border border-sky-300/25 p-6 space-y-4">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+          <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
             RajanTigri · Welcome
           </div>
           <h2
             id="welcome-name-title"
-            className="mt-1 font-display text-2xl font-extrabold text-[#F1F5F9]"
+            className="mt-1 font-display text-2xl font-extrabold text-[#F8FAFC]"
           >
             Apna Naam Dalein
           </h2>
@@ -96,14 +96,14 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Apna naam likhein (e.g. Rajan)"
-              className="w-full min-h-[48px] rounded-xl bg-[#091020] border border-white/15 px-4 text-base text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-cyan-400"
+              className="w-full min-h-[48px] rounded-xl bg-[#070E1D] border border-sky-300/20 px-4 text-base text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-sky-400"
             />
           </div>
 
           <button
             type="submit"
             disabled={busy}
-            className="w-full min-h-[48px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm sm:text-base hover:bg-cyan-300 disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-sm sm:text-base hover:from-sky-300 hover:to-cyan-200 disabled:opacity-60 transition-all flex items-center justify-center gap-2 shadow-[0_6px_22px_rgba(56,189,248,0.28)]"
           >
             <UserCheck className="w-4 h-4" />
             <span>{busy ? 'Saving...' : 'Continue to RajanTigri'}</span>

@@ -73,12 +73,12 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
       aria-modal="true"
       aria-labelledby="victory-modal-title"
     >
-      <div className="w-full max-w-sm rounded-3xl bg-[#0E1629] border border-cyan-300/20 shadow-2xl p-6 text-center">
+      <div className="w-full max-w-sm rounded-3xl futuristic-surface border border-sky-300/25 p-6 text-center">
         <div
-          className={`w-14 h-14 mx-auto rounded-full flex items-center justify-center border shadow-lg ${
+          className={`w-16 h-16 mx-auto rounded-full flex items-center justify-center border shadow-lg ${
             isP1
-              ? 'bg-gradient-to-br from-[#EE5B48] to-[#A6291A] border-[#FCA5A5]/40'
-              : 'bg-gradient-to-br from-[#4F86EE] to-[#1A3F91] border-[#93C5FD]/40'
+              ? 'bg-gradient-to-br from-rose-500 to-rose-900 border-rose-300/50 shadow-[0_0_26px_rgba(244,63,94,0.35)]'
+              : 'bg-gradient-to-br from-sky-400 to-sky-900 border-sky-300/50 shadow-[0_0_26px_rgba(56,189,248,0.35)]'
           }`}
         >
           <Trophy className="w-7 h-7 text-[#FFF8EB]" />
@@ -86,21 +86,21 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
         <h2
           id="victory-modal-title"
-          className="mt-4 font-display text-2xl font-extrabold text-[#F1F5F9] text-balance"
+          className="mt-4 font-display text-2xl font-extrabold text-[#F8FAFC] text-balance"
         >
           {winnerHeading}
         </h2>
         <p className="mt-1.5 text-sm text-[#94A3B8]">{reasonText}</p>
 
         {/* Match stats */}
-        <div className="mt-5 grid grid-cols-3 gap-2 py-3 px-2 rounded-2xl bg-[#091020]/70 border border-white/10">
+        <div className="mt-5 grid grid-cols-3 gap-2 py-3 px-2 rounded-2xl bg-[#070E1D]/85 border border-sky-300/15">
           <div>
             <div className="text-lg font-bold font-mono-num text-[#F1F5F9]">
               {state.moveCount}
             </div>
             <div className="text-[11px] text-[#94A3B8]">Moves</div>
           </div>
-          <div className="border-x border-white/10">
+          <div className="border-x border-sky-300/10">
             <div className="text-lg font-bold font-mono-num text-[#F1F5F9]">
               {state.millsFormed[winner]}
             </div>
@@ -118,7 +118,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           <button
             type="button"
             onClick={onRestart}
-            className="w-full min-h-[48px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300 active:scale-[0.99] transition-all flex items-center justify-center gap-2 whitespace-nowrap"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-sm hover:from-sky-300 hover:to-cyan-200 active:scale-[0.99] transition-all flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_6px_22px_rgba(56,189,248,0.28)]"
           >
             <RotateCcw className="w-4 h-4" />
             <span>{mode === 'ONLINE_FRIENDS' ? 'Rematch' : 'Play Again'}</span>
@@ -127,7 +127,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <button
               type="button"
               onClick={onChangeMode}
-              className="min-h-[44px] rounded-xl bg-white/5 text-[#CBD5E1] font-medium text-xs sm:text-sm border border-white/10 hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-2"
+              className="min-h-[44px] rounded-xl bg-white/5 text-[#CBD5E1] font-medium text-xs sm:text-sm border border-sky-300/15 hover:bg-sky-400/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-2"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Change Mode</span>
@@ -135,7 +135,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <button
               type="button"
               onClick={onInspectBoard}
-              className="min-h-[44px] rounded-xl bg-white/5 text-[#CBD5E1] font-medium text-xs sm:text-sm border border-white/10 hover:bg-white/10 transition-colors whitespace-nowrap px-2"
+              className="min-h-[44px] rounded-xl bg-white/5 text-[#CBD5E1] font-medium text-xs sm:text-sm border border-sky-300/15 hover:bg-sky-400/10 transition-colors whitespace-nowrap px-2"
             >
               View Board
             </button>

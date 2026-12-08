@@ -787,25 +787,25 @@ export default function App() {
     <div className="relative min-h-dvh flex flex-col text-[#F1F5F9] selection:bg-cyan-400/30">
       {showSplash && <SplashScreen />}
 
-      {/* Custom Background Image + Contrast Scrim */}
+      {/* Futuristic Tactical Arena Backdrop + Image Blend */}
       <div
-        className="fixed inset-0 -z-10 overflow-hidden bg-[#0B1120] pointer-events-none"
+        className="fixed inset-0 -z-10 overflow-hidden futuristic-arena-bg pointer-events-none"
         aria-hidden="true"
       >
         <img
           src="./assets/aistudio/image_search_1796593395064_a3ac4666.jpg"
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center"
+          className="w-full h-full object-cover object-center opacity-25 mix-blend-luminosity"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#070D1D]/70 via-[#091226]/50 to-[#060B18]/75" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#060B16]/85 via-[#070E1E]/75 to-[#040710]/92" />
       </div>
 
-      {/* Compact Header Bar */}
-      <header className="w-full border-b border-cyan-300/15 bg-[#0E1629]/82 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-13 sm:h-15 flex items-center justify-between gap-3">
+      {/* Sleek Obsidian-Titanium Header Bar */}
+      <header className="w-full border-b border-sky-400/20 bg-[#080F1E]/88 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2.5 min-w-0">
-            <h1 className="font-display font-extrabold text-lg sm:text-xl tracking-tight text-cyan-300 whitespace-nowrap shrink-0">
+            <h1 className="font-display font-extrabold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-sky-200 via-cyan-300 to-sky-400 bg-clip-text text-transparent whitespace-nowrap shrink-0">
               RajanTigri
             </h1>
             <span className="hidden sm:inline text-xs text-[#94A3B8] whitespace-nowrap">
@@ -817,7 +817,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleToggleSound}
-              className="min-h-[44px] min-w-[44px] px-2 rounded-xl text-[#CBD5E1] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
+              className="min-h-[44px] min-w-[44px] px-2 rounded-xl text-[#CBD5E1] hover:text-white hover:bg-sky-400/10 border border-transparent hover:border-sky-400/25 transition-colors flex items-center justify-center"
               aria-label={
                 soundEnabled ? 'Mute sound effects' : 'Enable sound effects'
               }
@@ -837,13 +837,13 @@ export default function App() {
                 soundEngine.play('select');
                 setOnlineFriendsOpen(true);
               }}
-              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold text-cyan-200 bg-cyan-400/12 border border-cyan-400/35 hover:bg-cyan-400/22 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold text-sky-200 bg-sky-400/12 border border-sky-400/35 hover:bg-sky-400/22 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[inset_0_1px_0_rgba(186,230,253,0.18)]"
             >
               <Wifi className="w-4 h-4" />
               <span className="hidden sm:inline">Friends Online</span>
               <span className="sm:hidden">Online</span>
               {incomingRequests.length > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-cyan-400 text-[#07101F] font-mono-num">
+                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-sky-400 text-[#050C18] font-mono-num">
                   {incomingRequests.length}
                 </span>
               )}
@@ -854,7 +854,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
-              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#CBD5E1] hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#CBD5E1] hover:text-white hover:bg-sky-400/10 border border-transparent hover:border-sky-400/20 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <BookOpen className="w-4 h-4" />
               <span>Rules</span>
@@ -863,7 +863,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleRestart}
-              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs sm:text-sm hover:bg-cyan-300 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-xs sm:text-sm hover:from-sky-300 hover:to-cyan-200 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_4px_16px_rgba(56,189,248,0.28)]"
             >
               <RotateCcw className="w-4 h-4" />
               <span>
@@ -949,7 +949,7 @@ export default function App() {
               subtitleLabel={
                 mode === 'VS_COMPUTER'
                   ? DIFFICULTY_LABELS[difficulty]
-                  : 'Cobalt'
+                  : 'Sapphire'
               }
               isComputer={mode === 'VS_COMPUTER'}
               isThinking={isComputerTurn}
@@ -963,11 +963,11 @@ export default function App() {
           </div>
 
           {/* Mobile Turn Prompt Strip */}
-          <div className="lg:hidden px-3 py-2 rounded-xl bg-[#10192D]/90 border border-cyan-300/15 flex items-center justify-between gap-2">
+          <div className="lg:hidden px-3.5 py-2.5 rounded-xl futuristic-surface border border-sky-400/20 flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[#E2E8F0] truncate">
               {turnGuidance}
             </p>
-            <span className="text-[11px] font-mono-num text-cyan-300/80 whitespace-nowrap shrink-0">
+            <span className="text-[11px] font-mono-num text-sky-300/90 whitespace-nowrap shrink-0">
               {phaseLabel}
             </span>
           </div>
@@ -982,7 +982,7 @@ export default function App() {
             <PlayerHud
               player={1}
               playerName={player1Label}
-              subtitleLabel="Crimson"
+              subtitleLabel="Ruby"
               isCurrentTurn={displayState.currentTurn === 1}
               phase={displayState.phase}
               piecesInHand={displayState.piecesInHand[1]}
@@ -1002,9 +1002,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleOpenModeSetup}
-                className="min-h-[44px] rounded-xl border border-cyan-300/20 bg-[#10192D]/90 text-xs font-semibold text-[#E2E8F0] hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-sky-300/20 futuristic-surface text-xs font-semibold text-[#E2E8F0] hover:border-sky-300/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
               >
-                <SlidersHorizontal className="w-4 h-4" />
+                <SlidersHorizontal className="w-4 h-4 text-sky-300" />
                 <span>
                   {mode === 'ONLINE_FRIENDS'
                     ? 'Online Friends'
@@ -1021,7 +1021,7 @@ export default function App() {
                   soundEngine.play('select');
                   setOnlineFriendsOpen(true);
                 }}
-                className="min-h-[44px] rounded-xl border border-cyan-400/40 bg-cyan-400/15 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/25 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-sky-400/45 bg-sky-400/15 text-xs font-semibold text-sky-200 hover:bg-sky-400/25 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3 shadow-[inset_0_1px_0_rgba(186,230,253,0.18)]"
               >
                 <Users className="w-4 h-4" />
                 <span>Friends Lobby</span>
@@ -1037,7 +1037,7 @@ export default function App() {
               subtitleLabel={
                 mode === 'VS_COMPUTER'
                   ? DIFFICULTY_LABELS[difficulty]
-                  : 'Cobalt'
+                  : 'Sapphire'
               }
               isComputer={mode === 'VS_COMPUTER'}
               isThinking={isComputerTurn}
@@ -1050,8 +1050,8 @@ export default function App() {
             />
 
             {/* Turn & Phase Prompt Card */}
-            <div className="rounded-2xl border border-cyan-300/15 bg-[#10192D]/90 p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs text-cyan-300/80">
+            <div className="rounded-2xl border border-sky-400/20 futuristic-surface p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs text-sky-300/90">
                 <span>{phaseLabel}</span>
                 <span className="font-mono-num">
                   Move {displayState.moveCount}
@@ -1072,7 +1072,7 @@ export default function App() {
             <PlayerHud
               player={1}
               playerName={player1Label}
-              subtitleLabel="Crimson"
+              subtitleLabel="Ruby"
               isCurrentTurn={displayState.currentTurn === 1}
               phase={displayState.phase}
               piecesInHand={displayState.piecesInHand[1]}
@@ -1086,16 +1086,16 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleOpenModeSetup}
-                className="min-h-[44px] rounded-xl border border-cyan-300/20 bg-[#10192D]/90 text-sm font-semibold text-[#E2E8F0] hover:bg-white/10 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-sky-300/20 futuristic-surface text-sm font-semibold text-[#E2E8F0] hover:border-sky-300/40 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
               >
-                <SlidersHorizontal className="w-4 h-4" />
+                <SlidersHorizontal className="w-4 h-4 text-sky-300" />
                 <span>Mode</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleRestart}
-                className="min-h-[44px] rounded-xl border border-cyan-400/40 bg-cyan-400/15 text-sm font-semibold text-cyan-200 hover:bg-cyan-400/25 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-sky-400/45 bg-sky-400/15 text-sm font-semibold text-sky-200 hover:bg-sky-400/25 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3 shadow-[inset_0_1px_0_rgba(186,230,253,0.18)]"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>
@@ -1110,7 +1110,7 @@ export default function App() {
             </div>
 
             {/* Recent Moves Log */}
-            <div className="rounded-2xl border border-cyan-300/15 bg-[#10192D]/90 p-4">
+            <div className="rounded-2xl border border-sky-400/20 futuristic-surface p-4">
               <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-2">
                 <span className="font-semibold text-[#CBD5E1]">
                   Recent Moves
@@ -1136,8 +1136,8 @@ export default function App() {
                         <strong
                           className={
                             item.player === 1
-                              ? 'text-[#FCA59A]'
-                              : 'text-[#93B8FF]'
+                              ? 'text-rose-300'
+                              : 'text-sky-300'
                           }
                         >
                           {mode === 'VS_COMPUTER'
@@ -1156,7 +1156,7 @@ export default function App() {
                         {item.action === 'REMOVE' && `removed ${item.to}`}
                       </span>
                       {item.formedMill && (
-                        <span className="text-[11px] font-medium text-cyan-300 whitespace-nowrap">
+                        <span className="text-[11px] font-medium text-amber-300 whitespace-nowrap">
                           Mill
                         </span>
                       )}
@@ -1305,7 +1305,7 @@ export default function App() {
           onClick={() => setLeaveConfirmOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-[#0E1629] border border-cyan-300/25 p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl futuristic-surface border border-sky-300/25 p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-display text-lg font-bold text-[#F1F5F9]">

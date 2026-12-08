@@ -34,34 +34,34 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
       aria-modal="true"
       aria-labelledby="entry-choice-title"
     >
-      {/* Controller background photo */}
+      {/* Futuristic backdrop with subtle game visual */}
       <div
-        className="fixed inset-0 -z-10 overflow-hidden bg-[#0B1120] pointer-events-none"
+        className="fixed inset-0 -z-10 overflow-hidden futuristic-arena-bg pointer-events-none"
         aria-hidden="true"
       >
         <img
           src="./assets/aistudio/image_search_1796637193396_c0581327.jpg"
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center"
+          className="w-full h-full object-cover object-center opacity-30 mix-blend-luminosity"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/35 to-black/55" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#060B16]/75 via-[#070E1E]/65 to-[#040710]/90" />
       </div>
 
-      <div className="relative w-full max-w-md rounded-3xl bg-[#0E1629]/88 backdrop-blur-md border border-cyan-300/20 shadow-2xl p-5 sm:p-6">
+      <div className="relative w-full max-w-md rounded-3xl futuristic-surface border border-sky-300/25 p-5 sm:p-6">
         <div className="flex items-center gap-3.5">
           <img
             src="./pwa-192x192.png"
             alt="RajanTigri"
-            className="w-14 h-14 rounded-2xl border border-cyan-300/30 shadow-md shrink-0"
+            className="w-14 h-14 rounded-2xl border border-sky-300/35 shadow-[0_0_20px_rgba(56,189,248,0.2)] shrink-0"
           />
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+            <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
               Nine Men&apos;s Morris
             </div>
             <h2
               id="entry-choice-title"
-              className="font-display text-2xl font-extrabold text-[#F1F5F9] leading-tight"
+              className="font-display text-2xl font-extrabold text-[#F8FAFC] leading-tight"
             >
               RajanTigri
             </h2>
@@ -77,9 +77,9 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
             <button
               type="button"
               onClick={handleDownloadApp}
-              className="w-full text-left rounded-2xl border border-cyan-400/60 bg-cyan-400/15 hover:bg-cyan-400/22 active:scale-[0.99] p-4 transition-all flex items-center gap-3.5 min-h-[76px]"
+              className="w-full text-left rounded-2xl border border-sky-400/60 bg-sky-400/14 hover:bg-sky-400/22 active:scale-[0.99] p-4 transition-all flex items-center gap-3.5 min-h-[76px] shadow-[inset_0_1px_0_rgba(186,230,253,0.2)]"
             >
-              <div className="w-12 h-12 rounded-xl bg-cyan-400 text-[#07101F] flex items-center justify-center shrink-0 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-300 text-[#050C18] flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(56,189,248,0.3)]">
                 <Download className="w-6 h-6" />
               </div>
               <div className="min-w-0 flex-1">
@@ -99,15 +99,15 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
             onClick={onPlayOnline}
             className={`w-full text-left rounded-2xl border p-4 transition-all flex items-center gap-3.5 min-h-[76px] active:scale-[0.99] ${
               canShowDownload
-                ? 'border-white/15 bg-[#091020]/80 hover:bg-white/10'
-                : 'border-cyan-400/60 bg-cyan-400/15 hover:bg-cyan-400/22'
+                ? 'border-sky-300/20 bg-[#081021]/85 hover:bg-sky-400/10 hover:border-sky-300/40'
+                : 'border-sky-400/60 bg-sky-400/14 hover:bg-sky-400/22 shadow-[inset_0_1px_0_rgba(186,230,253,0.2)]'
             }`}
           >
             <div
               className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
                 canShowDownload
-                  ? 'bg-white/10 text-cyan-300 border border-cyan-300/25'
-                  : 'bg-cyan-400 text-[#07101F] shadow-sm'
+                  ? 'bg-sky-400/12 text-sky-300 border border-sky-300/25'
+                  : 'bg-gradient-to-br from-sky-400 to-cyan-300 text-[#050C18] shadow-[0_4px_14px_rgba(56,189,248,0.3)]'
               }`}
             >
               <Globe className="w-6 h-6" />
@@ -132,7 +132,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
           onClick={() => setShowInstallGuide(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-[#0E1629] border border-cyan-300/25 p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl futuristic-surface border border-sky-300/25 p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">

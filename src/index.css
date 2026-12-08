@@ -10,7 +10,7 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #0b1120;
+    background-color: #060b16;
     color: #f1f5f9;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
@@ -26,24 +26,36 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tabletop-bg {
-  background-color: #12100e;
+.futuristic-arena-bg {
+  background-color: #060b16;
   background-image:
-    radial-gradient(circle at 50% 42%, rgba(217, 154, 68, 0.16) 0%, rgba(120, 72, 32, 0.08) 38%, transparent 68%),
-    radial-gradient(circle at 10% 88%, rgba(201, 55, 37, 0.11) 0%, transparent 44%),
-    radial-gradient(circle at 90% 14%, rgba(58, 112, 214, 0.11) 0%, transparent 44%),
-    radial-gradient(rgba(245, 236, 218, 0.05) 1px, transparent 1px),
-    linear-gradient(180deg, #171411 0%, #12100e 55%, #0d0c0b 100%);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px, 100% 100%;
+    radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.14) 0%, rgba(14, 116, 144, 0.06) 38%, transparent 70%),
+    radial-gradient(circle at 12% 85%, rgba(244, 63, 94, 0.09) 0%, transparent 45%),
+    radial-gradient(circle at 88% 15%, rgba(14, 165, 233, 0.1) 0%, transparent 45%),
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(180deg, #091224 0%, #060b16 60%, #040710 100%);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px, 100% 100%;
+}
+
+.futuristic-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 26, 48, 0.94) 0%,
+    rgba(9, 15, 30, 0.96) 100%
+  );
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(186, 230, 253, 0.14);
 }
 
 @keyframes piece-pop {
   0% {
-    transform: scale(0.55);
+    transform: scale(0.58);
     opacity: 0;
   }
   70% {
-    transform: scale(1.07);
+    transform: scale(1.06);
     opacity: 1;
   }
   100% {
@@ -59,8 +71,8 @@
 @keyframes target-ring {
   0%,
   100% {
-    transform: scale(0.96);
-    opacity: 0.75;
+    transform: scale(0.95);
+    opacity: 0.78;
   }
   50% {
     transform: scale(1.06);
@@ -75,7 +87,7 @@
 @keyframes splash-intro {
   0% {
     opacity: 0;
-    transform: scale(0.94) translateY(6px);
+    transform: scale(0.95) translateY(8px);
   }
   20% {
     opacity: 1;
