@@ -142,22 +142,36 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
                 2. <strong>Add to Home Screen</strong> chunein.
               </p>
             ) : (
-              <p className="mt-2 text-sm text-[#CBD5E1] leading-relaxed">
-                1. Chrome ke upar right corner me <strong>⋮ (3 dots)</strong>{' '}
-                dabayein.
-                <br />
-                2. <strong>Install app</strong> ya{' '}
-                <strong>Add to Home screen</strong> par tap karein.
-              </p>
+              <div className="mt-3 space-y-3">
+                <a
+                  href="https://github.com/r28532447-oss/Tigri-/releases/latest/download/RajanTigri.apk"
+                  download="RajanTigri.apk"
+                  onClick={() =>
+                    trackEvent('download_apk_clicked', {
+                      source: 'entry_modal',
+                    })
+                  }
+                  className="w-full min-h-[48px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300 transition-colors flex items-center justify-center gap-2 px-4"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Android APK</span>
+                </a>
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  Ya browser ke upar <strong>⋮ (3 dots)</strong> →{' '}
+                  <strong>Install app / Add to Home screen</strong> dabayein.
+                </p>
+              </div>
             )}
             <div className="mt-4 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => setShowInstallGuide(false)}
-                className="w-full min-h-[44px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300"
-              >
-                OK
-              </button>
+              {isIOS && (
+                <button
+                  type="button"
+                  onClick={() => setShowInstallGuide(false)}
+                  className="w-full min-h-[44px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300"
+                >
+                  OK
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
