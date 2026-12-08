@@ -1,6 +1,12 @@
 import React from 'react';
 import { RotateCcw, SlidersHorizontal, Trophy } from 'lucide-react';
 import { GameMode, GameState } from '../types/game';
+import {
+  APP_THEMES,
+  AppearanceSettings,
+  DEFAULT_APPEARANCE,
+  PIECE_COLORS,
+} from '../utils/appearance';
 
 interface VictoryModalProps {
   state: GameState;
@@ -9,6 +15,7 @@ interface VictoryModalProps {
   player1Label?: string;
   player2Label?: string;
   localOnlinePlayer?: 1 | 2 | null;
+  appearance?: AppearanceSettings;
   onInspectBoard: () => void;
   onRestart: () => void;
   onChangeMode: () => void;
@@ -21,6 +28,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   player1Label = 'Player 1',
   player2Label = 'Player 2',
   localOnlinePlayer = null,
+  appearance = DEFAULT_APPEARANCE,
   onInspectBoard,
   onRestart,
   onChangeMode,
@@ -32,6 +40,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   const winner = state.winner;
   const loser = winner === 1 ? 2 : 1;
   const isP1 = winner === 1;
+  const winnerSpec =
+    PIECE_COLORS[isP1 ? appearance.p1Color : appearance.p2Color];
+  const theme = APP_THEMES[appearance.themeId];
 
   const winnerName = winner === 1 ? player1Label : player2Label;
   const loserDisplay = loser === 1 ? player1Label : player2Label;
@@ -75,11 +86,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     >
       <div className="w-full max-w-sm rounded-3xl futuristic-surface border border-sky-300/25 p-6 text-center">
         <div
-          className={`w-16 h-16 mx-auto rounded-full flex items-center justify-center border shadow-lg ${
-            isP1
-              ? 'bg-gradient-to-br from-rose-500 to-rose-900 border-rose-300/50 shadow-[0_0_26px_rgba(244,63,94,0.35)]'
-              : 'bg-gradient-to-br from-sky-400 to-sky-900 border-sky-300/50 shadow-[0_0_26px_rgba(56,189,248,0.35)]'
-          }`}
+          className="w-16 h-16 mx-auto rounded-full flex items-center justify-center border border-white/40 shadow-lg"
+          style={{
+            background: `radial-gradient(circle at 35% 30%, ${winnerSpec.stopLight}, ${winnerSpec.stopMid} 55%, ${winnerSpec.stopDark})`,
+          }}
         >
           <Trophy className="w-7 h-7 text-[#FFF8EB]" />
         </div>
@@ -118,7 +128,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           <button
             type="button"
             onClick={onRestart}
-            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-sm hover:from-sky-300 hover:to-cyan-200 active:scale-[0.99] transition-all flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_6px_22px_rgba(56,189,248,0.28)]"
+            className={`w-full min-h-[48px] rounded-xl bg-gradient-to-r font-bold text-sm active:scale-[0.99] transition-all flex items-center justify-center gap-2 whitespace-nowrap ${theme.ctaButtonClass}`}
           >
             <RotateCcw className="w-4 h-4" />
             <span>{mode === 'ONLINE_FRIENDS' ? 'Rematch' : 'Play Again'}</span>

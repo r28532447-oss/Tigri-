@@ -7,10 +7,17 @@ import {
   getValidDestinations,
 } from '../engine/morris';
 import { GameState } from '../types/game';
+import {
+  APP_THEMES,
+  AppearanceSettings,
+  DEFAULT_APPEARANCE,
+  PIECE_COLORS,
+} from '../utils/appearance';
 
 interface BoardProps {
   state: GameState;
   onNodeClick: (nodeId: number) => void;
+  appearance?: AppearanceSettings;
 }
 
 const VIEWBOX_SIZE = 700;
@@ -21,7 +28,11 @@ function toSvgCoord(gridVal: number): number {
   return PADDING + gridVal * GRID_STEP;
 }
 
-export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
+export const Board: React.FC<BoardProps> = ({
+  state,
+  onNodeClick,
+  appearance = DEFAULT_APPEARANCE,
+}) => {
   const {
     board,
     currentTurn,
@@ -31,6 +42,10 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
     lastMovedFromNode,
     highlightedMills,
   } = state;
+
+  const theme = APP_THEMES[appearance.themeId];
+  const p1Spec = PIECE_COLORS[appearance.p1Color];
+  const p2Spec = PIECE_COLORS[appearance.p2Color];
 
   const validDestinations =
     phase === 'MOVING' && selectedNode !== null
@@ -46,66 +61,68 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
 
   return (
     <div className="relative w-full aspect-square select-none touch-manipulation">
-      {/* Outer Titanium-Obsidian Precision Chassis */}
+      {/* Outer Precision Chassis */}
       <div
-        className="w-full h-full rounded-[24px] sm:rounded-[28px] p-2 sm:p-2.5 bg-gradient-to-br from-[#233352] via-[#131E33] to-[#080E1C] shadow-[0_24px_60px_rgba(0,0,0,0.68),inset_0_1px_1px_rgba(186,230,253,0.22)] border border-sky-300/20"
+        className={`w-full h-full rounded-[24px] sm:rounded-[28px] p-2 sm:p-2.5 bg-gradient-to-br ${theme.frameClass} shadow-[0_24px_60px_rgba(0,0,0,0.68),inset_0_1px_1px_rgba(255,255,255,0.2)] border`}
         role="region"
         aria-label="Nine Men's Morris game board"
       >
-        {/* Inner Recessed Carbon-Slate Playing Field */}
-        <div className="w-full h-full rounded-[17px] sm:rounded-[20px] overflow-hidden shadow-[inset_0_3px_14px_rgba(2,6,16,0.92)] border border-sky-400/20 bg-[#070D1B]">
+        {/* Inner Recessed Playing Field */}
+        <div
+          className={`w-full h-full rounded-[17px] sm:rounded-[20px] overflow-hidden shadow-[inset_0_3px_14px_rgba(2,6,16,0.72)] border ${theme.fieldBorderClass}`}
+        >
           <svg
             viewBox={`0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`}
             className="w-full h-full block"
           >
             <defs>
-              {/* Deep Space Carbon-Slate Board Surface */}
+              {/* Themed Board Surface */}
               <radialGradient id="futuristicBoardSurface" cx="50%" cy="46%" r="68%">
-                <stop offset="0%" stopColor="#13203B" />
-                <stop offset="58%" stopColor="#0B1325" />
-                <stop offset="100%" stopColor="#060B16" />
+                <stop offset="0%" stopColor={theme.boardSurfaceCenter} />
+                <stop offset="58%" stopColor={theme.boardSurfaceMid} />
+                <stop offset="100%" stopColor={theme.boardSurfaceEdge} />
               </radialGradient>
 
-              {/* Subtle architectural board line conduit */}
+              {/* Metallic board line conduit */}
               <linearGradient id="boardConduit" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#475569" />
-                <stop offset="50%" stopColor="#94A3B8" />
-                <stop offset="100%" stopColor="#334155" />
+                <stop offset="0%" stopColor={theme.conduitStart} />
+                <stop offset="50%" stopColor={theme.conduitMid} />
+                <stop offset="100%" stopColor={theme.conduitEnd} />
               </linearGradient>
 
-              {/* Player 1 — Solar Ruby Titanium Piece */}
+              {/* Player 1 — Chosen Alloy Piece */}
               <radialGradient id="p1AlloyOuter" cx="32%" cy="28%" r="74%">
-                <stop offset="0%" stopColor="#FDA4AF" />
-                <stop offset="28%" stopColor="#F43F5E" />
-                <stop offset="72%" stopColor="#BE123C" />
-                <stop offset="100%" stopColor="#4C0519" />
+                <stop offset="0%" stopColor={p1Spec.stopLight} />
+                <stop offset="28%" stopColor={p1Spec.stopMid} />
+                <stop offset="72%" stopColor={p1Spec.stopDark} />
+                <stop offset="100%" stopColor={p1Spec.stopDeep} />
               </radialGradient>
               <radialGradient id="p1CoreWell" cx="42%" cy="35%" r="65%">
-                <stop offset="0%" stopColor="#3B0816" />
-                <stop offset="100%" stopColor="#140308" />
+                <stop offset="0%" stopColor={p1Spec.wellTop} />
+                <stop offset="100%" stopColor={p1Spec.wellBottom} />
               </radialGradient>
               <linearGradient id="p1PrismTop" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FFF1F2" />
-                <stop offset="100%" stopColor="#FB7185" />
+                <stop offset="0%" stopColor={p1Spec.emblemLight} />
+                <stop offset="100%" stopColor={p1Spec.emblemMid} />
               </linearGradient>
 
-              {/* Player 2 — Cryo Sapphire Titanium Piece */}
+              {/* Player 2 — Chosen Alloy Piece */}
               <radialGradient id="p2AlloyOuter" cx="32%" cy="28%" r="74%">
-                <stop offset="0%" stopColor="#BAE6FD" />
-                <stop offset="28%" stopColor="#38BDF8" />
-                <stop offset="72%" stopColor="#0284C7" />
-                <stop offset="100%" stopColor="#082F49" />
+                <stop offset="0%" stopColor={p2Spec.stopLight} />
+                <stop offset="28%" stopColor={p2Spec.stopMid} />
+                <stop offset="72%" stopColor={p2Spec.stopDark} />
+                <stop offset="100%" stopColor={p2Spec.stopDeep} />
               </radialGradient>
               <radialGradient id="p2CoreWell" cx="42%" cy="35%" r="65%">
-                <stop offset="0%" stopColor="#08203E" />
-                <stop offset="100%" stopColor="#030D1E" />
+                <stop offset="0%" stopColor={p2Spec.wellTop} />
+                <stop offset="100%" stopColor={p2Spec.wellBottom} />
               </radialGradient>
               <linearGradient id="p2PrismRim" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#F0F9FF" />
-                <stop offset="100%" stopColor="#38BDF8" />
+                <stop offset="0%" stopColor={p2Spec.emblemLight} />
+                <stop offset="100%" stopColor={p2Spec.emblemMid} />
               </linearGradient>
 
-              {/* Soft drop shadow for futuristic alloy pieces */}
+              {/* Soft drop shadow for alloy pieces */}
               <filter
                 id="pieceShadow"
                 x="-35%"
@@ -118,7 +135,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                   dy="5"
                   stdDeviation="4.5"
                   floodColor="#02050D"
-                  floodOpacity="0.72"
+                  floodOpacity="0.65"
                 />
               </filter>
 
@@ -133,7 +150,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                   dx="0"
                   dy="7"
                   stdDeviation="6.5"
-                  floodColor="#38BDF8"
+                  floodColor={theme.accentHex}
                   floodOpacity="0.45"
                 />
               </filter>
@@ -149,7 +166,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
             />
 
             {/* Subtle tactical corner crosshair & geometric inlays */}
-            <g stroke="#38BDF8" strokeOpacity="0.14" strokeWidth="1" fill="none">
+            <g stroke={theme.boardGridAccent} strokeOpacity="0.16" strokeWidth="1" fill="none">
               <circle cx={VIEWBOX_SIZE / 2} cy={VIEWBOX_SIZE / 2} r="135" strokeDasharray="3 7" />
               <circle cx={VIEWBOX_SIZE / 2} cy={VIEWBOX_SIZE / 2} r="250" strokeDasharray="2 10" />
               <line x1={VIEWBOX_SIZE / 2} y1="22" x2={VIEWBOX_SIZE / 2} y2={VIEWBOX_SIZE - 22} />
@@ -164,19 +181,19 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
               height={VIEWBOX_SIZE - 44}
               rx="14"
               fill="none"
-              stroke="#38BDF8"
+              stroke={theme.boardGridAccent}
               strokeWidth="1.2"
-              opacity="0.22"
+              opacity="0.24"
             />
-            <g stroke="#38BDF8" strokeWidth="2.5" strokeLinecap="round" fill="none" opacity="0.55">
+            <g stroke={theme.boardGridAccent} strokeWidth="2.5" strokeLinecap="round" fill="none" opacity="0.58">
               <path d="M22,48 L22,22 L48,22" />
               <path d="M652,22 L678,22 L678,48" />
               <path d="M22,652 L22,678 L48,678" />
               <path d="M652,678 L678,678 L678,652" />
             </g>
 
-            {/* Recessed outer track shadow */}
-            <g stroke="#020612" strokeWidth="10.5" strokeLinecap="round">
+            {/* Recessed outer track groove */}
+            <g stroke={theme.grooveColor} strokeWidth="10.5" strokeLinecap="round">
               {BOARD_EDGES.map(([a, b]) => {
                 const nA = BOARD_NODES[a];
                 const nB = BOARD_NODES[b];
@@ -192,8 +209,8 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
               })}
             </g>
 
-            {/* Metallic titanium board tracks */}
-            <g stroke="url(#boardConduit)" strokeWidth="4.5" strokeLinecap="round" opacity="0.88">
+            {/* Metallic board tracks */}
+            <g stroke="url(#boardConduit)" strokeWidth="4.5" strokeLinecap="round" opacity="0.9">
               {BOARD_EDGES.map(([a, b]) => {
                 const nA = BOARD_NODES[a];
                 const nB = BOARD_NODES[b];
@@ -215,7 +232,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                 stroke="#10B981"
                 strokeWidth="6.5"
                 strokeLinecap="round"
-                opacity="0.78"
+                opacity="0.82"
               >
                 {validDestinations.map((destId) => {
                   const nFrom = BOARD_NODES[selectedNode];
@@ -247,7 +264,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                     stroke="#F59E0B"
                     strokeWidth="15"
                     strokeLinecap="round"
-                    opacity="0.4"
+                    opacity="0.45"
                   />
                   <line
                     x1={toSvgCoord(n0.gx)}
@@ -257,7 +274,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                     stroke="#FDE68A"
                     strokeWidth="4.5"
                     strokeLinecap="round"
-                    opacity="0.9"
+                    opacity="0.92"
                   />
                 </g>
               );
@@ -271,10 +288,10 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                   cy={toSvgCoord(BOARD_NODES[lastMovedFromNode].gy)}
                   r="15"
                   fill="none"
-                  stroke="#38BDF8"
+                  stroke={theme.boardGridAccent}
                   strokeWidth="2"
                   strokeDasharray="4 4"
-                  opacity="0.55"
+                  opacity="0.6"
                 />
               )}
 
@@ -295,6 +312,8 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
               const isPlaceable = phase === 'PLACING' && owner === null;
               const isSelectableOwn =
                 phase === 'MOVING' && owner === currentTurn;
+              const ownerSpec = owner === 1 ? p1Spec : p2Spec;
+              const turnSpec = currentTurn === 1 ? p1Spec : p2Spec;
 
               let ariaAction = '';
               if (isPlaceable) {
@@ -325,30 +344,30 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                   aria-label={ariaAction}
                   className="cursor-pointer focus:outline-none group"
                 >
-                  {/* Machined Titanium Node Socket */}
+                  {/* Machined Node Socket */}
                   <circle
                     r="12.5"
-                    fill="#070D1B"
-                    stroke="#64748B"
+                    fill={theme.socketFill}
+                    stroke={theme.socketStroke}
                     strokeWidth="2.5"
                   />
                   <circle
                     r="7.5"
-                    fill="#111C33"
-                    stroke="#38BDF8"
+                    fill={theme.boardSurfaceCenter}
+                    stroke={theme.boardGridAccent}
                     strokeOpacity="0.35"
                     strokeWidth="1.2"
                   />
-                  <circle r="2.8" fill="#94A3B8" opacity="0.7" />
+                  <circle r="2.8" fill={theme.socketPin} opacity="0.78" />
 
                   {/* Subtle holographic placement affordance on empty spots */}
                   {isPlaceable && (
                     <g className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
                       <circle
                         r="19"
-                        fill={currentTurn === 1 ? '#F43F5E' : '#38BDF8'}
-                        fillOpacity="0.18"
-                        stroke={currentTurn === 1 ? '#FB7185' : '#38BDF8'}
+                        fill={turnSpec.stopMid}
+                        fillOpacity="0.2"
+                        stroke={turnSpec.rimStroke}
                         strokeWidth="1.8"
                         strokeDasharray="5 4"
                       />
@@ -361,18 +380,18 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                       <circle
                         r="24"
                         fill="#10B981"
-                        fillOpacity="0.18"
-                        stroke="#34D399"
-                        strokeWidth="2.5"
+                        fillOpacity="0.2"
+                        stroke="#10B981"
+                        strokeWidth="2.6"
                       />
                       <circle
                         r="17"
                         fill="none"
-                        stroke="#6EE7B7"
+                        stroke="#34D399"
                         strokeWidth="1.5"
                         strokeDasharray="6 5"
                       />
-                      <circle r="6" fill="#34D399" />
+                      <circle r="6" fill="#10B981" />
                     </g>
                   )}
 
@@ -382,9 +401,9 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                       <circle
                         r="34"
                         fill="#FBBF24"
-                        fillOpacity="0.14"
+                        fillOpacity="0.16"
                         stroke="#FBBF24"
-                        strokeWidth="2.4"
+                        strokeWidth="2.5"
                         strokeDasharray="14 6"
                       />
                       <circle
@@ -392,7 +411,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                         fill="none"
                         stroke="#FEF08A"
                         strokeWidth="1.2"
-                        opacity="0.75"
+                        opacity="0.78"
                       />
                     </g>
                   )}
@@ -403,8 +422,8 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                       <circle
                         r="35"
                         fill="#EF4444"
-                        fillOpacity="0.12"
-                        stroke="#FB7185"
+                        fillOpacity="0.14"
+                        stroke="#EF4444"
                         strokeWidth="2.8"
                         strokeDasharray="8 5"
                       />
@@ -416,14 +435,14 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                     <circle
                       r="31.5"
                       fill="none"
-                      stroke="#38BDF8"
+                      stroke={theme.boardGridAccent}
                       strokeWidth="2"
                       strokeDasharray="10 4"
-                      opacity="0.65"
+                      opacity="0.7"
                     />
                   )}
 
-                  {/* Brand-New Futuristic Alloy Core Gotti */}
+                  {/* Futuristic Alloy Core Gotti */}
                   {owner !== null && (
                     <g
                       filter={
@@ -437,12 +456,12 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                         isJustActed ? 'animate-piece-pop' : ''
                       }`}
                     >
-                      {/* Anodized Obsidian-Titanium Chassis Base */}
+                      {/* Anodized Chassis Base */}
                       <circle
                         r="26.5"
                         fill="#09101E"
-                        stroke={owner === 1 ? '#FDA4AF' : '#BAE6FD'}
-                        strokeOpacity="0.38"
+                        stroke={ownerSpec.stopLight}
+                        strokeOpacity="0.4"
                         strokeWidth="1.4"
                       />
 
@@ -460,7 +479,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                       <circle
                         r="18.2"
                         fill="none"
-                        stroke={owner === 1 ? '#FFE4E6' : '#E0F2FE'}
+                        stroke={ownerSpec.emblemLight}
                         strokeWidth="1.5"
                         strokeDasharray="9 4.5"
                         opacity="0.75"
@@ -474,34 +493,34 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                             ? 'url(#p1CoreWell)'
                             : 'url(#p2CoreWell)'
                         }
-                        stroke={owner === 1 ? '#FB7185' : '#38BDF8'}
+                        stroke={ownerSpec.rimStroke}
                         strokeWidth="1.3"
-                        strokeOpacity="0.75"
+                        strokeOpacity="0.8"
                       />
 
                       {/* Distinct Geometric Reactor Emblem (Non-Hue Accessible) */}
                       {owner === 1 ? (
                         <g>
-                          {/* Player 1: Faceted Solar Ruby Diamond Prism */}
+                          {/* Player 1: Faceted Diamond Prism */}
                           <polygon
                             points="0,-8.5 8.5,0 0,8.5 -8.5,0"
                             fill="url(#p1PrismTop)"
                           />
                           <polygon
                             points="0,-8.5 8.5,0 0,0"
-                            fill="#FFF1F2"
-                            opacity="0.9"
+                            fill={p1Spec.emblemLight}
+                            opacity="0.92"
                           />
                           <polygon
                             points="0,8.5 -8.5,0 0,0"
-                            fill="#E11D48"
+                            fill={p1Spec.stopDark}
                             opacity="0.55"
                           />
                           <circle r="2" fill="#FFFFFF" />
                         </g>
                       ) : (
                         <g>
-                          {/* Player 2: Precision Cryo Hexagonal Core */}
+                          {/* Player 2: Precision Hexagonal Core */}
                           <polygon
                             points="0,-8.2 7.1,-4.1 7.1,4.1 0,8.2 -7.1,4.1 -7.1,-4.1"
                             fill="none"
@@ -509,7 +528,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                             strokeWidth="2.3"
                             strokeLinejoin="round"
                           />
-                          <circle r="3.2" fill="#7DD3FC" />
+                          <circle r="3.2" fill={p2Spec.emblemMid} />
                           <circle r="1.4" fill="#FFFFFF" />
                         </g>
                       )}
@@ -559,7 +578,7 @@ export const Board: React.FC<BoardProps> = ({ state, onNodeClick }) => {
                   <circle
                     r="36"
                     fill="none"
-                    stroke="#38BDF8"
+                    stroke={theme.boardGridAccent}
                     strokeWidth="2.4"
                     className="opacity-0 group-focus-visible:opacity-100"
                   />

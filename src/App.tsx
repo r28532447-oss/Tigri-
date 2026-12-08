@@ -11,6 +11,7 @@ import {
   BookOpen,
   Check,
   RotateCcw,
+  Settings,
   SlidersHorizontal,
   Users,
   Volume2,
@@ -25,6 +26,7 @@ import { OnlineVoiceBar } from './components/OnlineVoiceBar';
 import { PlayerHud } from './components/PlayerHud';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RulesModal } from './components/RulesModal';
+import { SettingsModal } from './components/SettingsModal';
 import { SplashScreen } from './components/SplashScreen';
 import { VictoryModal } from './components/VictoryModal';
 import { WelcomeNameModal } from './components/WelcomeNameModal';
@@ -70,6 +72,13 @@ import {
 } from './services/onlineFriends';
 import { AIDifficulty, GameMode, GamePhase, GameState } from './types/game';
 import { trackEvent } from './utils/analytics';
+import {
+  APP_THEMES,
+  AppearanceSettings,
+  PIECE_COLORS,
+  loadAppearanceSettings,
+  saveAppearanceSettings,
+} from './utils/appearance';
 import { soundEngine } from './utils/sound';
 
 const DIFFICULTY_LABELS: Record<AIDifficulty, string> = {
@@ -105,6 +114,10 @@ export default function App() {
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [appearance, setAppearance] = useState<AppearanceSettings>(() =>
+    loadAppearanceSettings()
+  );
   const [victoryDismissed, setVictoryDismissed] = useState(false);
   const [swUpdateReady, setSwUpdateReady] = useState(false);
   const [savedLocalName, setSavedLocalName] = useState<string>(() => {
@@ -563,30 +576,33 @@ export default function App() {
     soundEngine.play('select');
   }, [mode, difficulty]);
 
-  const handleStartMatch = useCallback(() => {
-    soundEngine.unlock();
-    soundEngine.play('select');
-
-    if (draftMode === 'ONLINE_FRIENDS') {
+  const startLocalMode = useCallback(
+    (nextMode: 'VS_COMPUTER' | 'TWO_PLAYER', nextDifficulty: AIDifficulty) => {
+      soundEngine.unlock();
+      soundEngine.play('select');
+      pendingAIMoveRef.current = null;
+      setActiveOnlineMatchId(null);
+      setActiveOnlineMatch(null);
+      setMode(nextMode);
+      setDraftMode(nextMode);
+      setDifficulty(nextDifficulty);
+      setDraftDifficulty(nextDifficulty);
+      setGameState(createInitialState());
+      setVictoryDismissed(false);
+      setHasStartedOnce(true);
       setSetupOpen(false);
-      setOnlineFriendsOpen(true);
-      return;
-    }
+      trackEvent('match_started', {
+        mode: nextMode,
+        difficulty: nextMode === 'VS_COMPUTER' ? nextDifficulty : 'none',
+      });
+    },
+    []
+  );
 
-    pendingAIMoveRef.current = null;
-    setActiveOnlineMatchId(null);
-    setActiveOnlineMatch(null);
-    setMode(draftMode);
-    setDifficulty(draftDifficulty);
-    setGameState(createInitialState());
-    setVictoryDismissed(false);
-    setHasStartedOnce(true);
-    setSetupOpen(false);
-    trackEvent('match_started', {
-      mode: draftMode,
-      difficulty: draftMode === 'VS_COMPUTER' ? draftDifficulty : 'none',
-    });
-  }, [draftMode, draftDifficulty]);
+  const handleChangeAppearance = useCallback((next: AppearanceSettings) => {
+    setAppearance(next);
+    saveAppearanceSettings(next);
+  }, []);
 
   const handleToggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
@@ -783,29 +799,36 @@ export default function App() {
     !welcomeNameOpen &&
     !entryChoiceOpen;
 
+  const activeTheme = APP_THEMES[appearance.themeId];
+  const p1PieceSpec = PIECE_COLORS[appearance.p1Color];
+  const p2PieceSpec = PIECE_COLORS[appearance.p2Color];
+
   return (
     <div className="relative min-h-dvh flex flex-col text-[#F1F5F9] selection:bg-cyan-400/30">
       {showSplash && <SplashScreen />}
 
-      {/* Futuristic Tactical Arena Backdrop + Image Blend */}
+      {/* Futuristic Tactical Arena Backdrop + Theme Overlay */}
       <div
-        className="fixed inset-0 -z-10 overflow-hidden futuristic-arena-bg pointer-events-none"
+        className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
+        style={{ background: activeTheme.arenaBgStyle }}
         aria-hidden="true"
       >
         <img
           src="./assets/aistudio/image_search_1796593395064_a3ac4666.jpg"
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-25 mix-blend-luminosity"
+          className="w-full h-full object-cover object-center opacity-20 mix-blend-luminosity"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#060B16]/85 via-[#070E1E]/75 to-[#040710]/92" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#060B16]/75 via-[#070E1E]/65 to-[#040710]/85" />
       </div>
 
       {/* Sleek Obsidian-Titanium Header Bar */}
-      <header className="w-full border-b border-sky-400/20 bg-[#080F1E]/88 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
+      <header className="w-full border-b border-white/15 bg-[#080F1E]/88 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+        <div className="max-w-5xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
           <div className="flex items-baseline gap-2.5 min-w-0">
-            <h1 className="font-display font-extrabold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-sky-200 via-cyan-300 to-sky-400 bg-clip-text text-transparent whitespace-nowrap shrink-0">
+            <h1
+              className={`font-display font-extrabold text-base sm:text-xl tracking-tight whitespace-nowrap shrink-0 ${activeTheme.accentTextClass}`}
+            >
               RajanTigri
             </h1>
             <span className="hidden sm:inline text-xs text-[#94A3B8] whitespace-nowrap">
@@ -817,7 +840,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleToggleSound}
-              className="min-h-[44px] min-w-[44px] px-2 rounded-xl text-[#CBD5E1] hover:text-white hover:bg-sky-400/10 border border-transparent hover:border-sky-400/25 transition-colors flex items-center justify-center"
+              className="min-h-[40px] min-w-[36px] sm:min-h-[42px] sm:min-w-[42px] px-1 rounded-xl text-[#CBD5E1] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
               aria-label={
                 soundEnabled ? 'Mute sound effects' : 'Enable sound effects'
               }
@@ -837,9 +860,9 @@ export default function App() {
                 soundEngine.play('select');
                 setOnlineFriendsOpen(true);
               }}
-              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold text-sky-200 bg-sky-400/12 border border-sky-400/35 hover:bg-sky-400/22 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[inset_0_1px_0_rgba(186,230,253,0.18)]"
+              className={`min-h-[40px] sm:min-h-[42px] px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition-colors flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 ${activeTheme.accentTextClass} ${activeTheme.accentBgClass} ${activeTheme.accentBorderClass}`}
             >
-              <Wifi className="w-4 h-4" />
+              <Wifi className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span className="hidden sm:inline">Friends Online</span>
               <span className="sm:hidden">Online</span>
               {incomingRequests.length > 0 && (
@@ -854,19 +877,22 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
-              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#CBD5E1] hover:text-white hover:bg-sky-400/10 border border-transparent hover:border-sky-400/20 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] min-w-[36px] sm:min-h-[42px] sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#CBD5E1] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+              aria-label="Rules"
+              title="Rules"
             >
               <BookOpen className="w-4 h-4" />
-              <span>Rules</span>
+              <span className="hidden sm:inline">Rules</span>
             </button>
 
             <button
               type="button"
               onClick={handleRestart}
-              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-xs sm:text-sm hover:from-sky-300 hover:to-cyan-200 active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_4px_16px_rgba(56,189,248,0.28)]"
+              className={`min-h-[40px] sm:min-h-[42px] px-2 sm:px-3.5 rounded-xl bg-gradient-to-r font-bold text-xs sm:text-sm active:scale-[0.98] transition-all flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 ${activeTheme.ctaButtonClass}`}
+              aria-label="Restart Match"
             >
-              <RotateCcw className="w-4 h-4" />
-              <span>
+              <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span className="hidden min-[410px]:inline">
                 {mode === 'ONLINE_FRIENDS' &&
                 activeOnlineMatch?.status === 'ACTIVE'
                   ? 'Leave'
@@ -874,6 +900,21 @@ export default function App() {
                     ? 'Rematch'
                     : 'Restart'}
               </span>
+            </button>
+
+            {/* Top-right Corner Settings Button (Gotti Colours & Themes) */}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.unlock();
+                soundEngine.play('select');
+                setSettingsOpen(true);
+              }}
+              className="min-h-[40px] min-w-[40px] sm:min-h-[42px] sm:min-w-[42px] rounded-xl text-[#CBD5E1] hover:text-white bg-white/5 hover:bg-white/12 border border-white/15 transition-colors flex items-center justify-center shrink-0"
+              aria-label="Settings: Gotti Colour & Themes"
+              title="Settings"
+            >
+              <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
         </div>
@@ -949,8 +990,9 @@ export default function App() {
               subtitleLabel={
                 mode === 'VS_COMPUTER'
                   ? DIFFICULTY_LABELS[difficulty]
-                  : 'Sapphire'
+                  : p2PieceSpec.label
               }
+              pieceColor={p2PieceSpec}
               isComputer={mode === 'VS_COMPUTER'}
               isThinking={isComputerTurn}
               isCurrentTurn={displayState.currentTurn === 2}
@@ -963,18 +1005,24 @@ export default function App() {
           </div>
 
           {/* Mobile Turn Prompt Strip */}
-          <div className="lg:hidden px-3.5 py-2.5 rounded-xl futuristic-surface border border-sky-400/20 flex items-center justify-between gap-2">
+          <div className="lg:hidden px-3.5 py-2.5 rounded-xl futuristic-surface border border-white/15 flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[#E2E8F0] truncate">
               {turnGuidance}
             </p>
-            <span className="text-[11px] font-mono-num text-sky-300/90 whitespace-nowrap shrink-0">
+            <span
+              className={`text-[11px] font-mono-num whitespace-nowrap shrink-0 ${activeTheme.accentTextClass}`}
+            >
               {phaseLabel}
             </span>
           </div>
 
           {/* Central Nine Men's Morris Board */}
           <div className="w-full max-w-[min(94vw,470px)] sm:max-w-[500px] lg:max-w-[540px] mx-auto">
-            <Board state={displayState} onNodeClick={handleNodeClick} />
+            <Board
+              state={displayState}
+              onNodeClick={handleNodeClick}
+              appearance={appearance}
+            />
           </div>
 
           {/* Mobile Bottom HUD (Player 1 / You) + Quick Actions */}
@@ -982,7 +1030,8 @@ export default function App() {
             <PlayerHud
               player={1}
               playerName={player1Label}
-              subtitleLabel="Ruby"
+              subtitleLabel={p1PieceSpec.label}
+              pieceColor={p1PieceSpec}
               isCurrentTurn={displayState.currentTurn === 1}
               phase={displayState.phase}
               piecesInHand={displayState.piecesInHand[1]}
@@ -1002,9 +1051,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleOpenModeSetup}
-                className="min-h-[44px] rounded-xl border border-sky-300/20 futuristic-surface text-xs font-semibold text-[#E2E8F0] hover:border-sky-300/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-white/15 futuristic-surface text-xs font-semibold text-[#E2E8F0] hover:border-white/30 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
               >
-                <SlidersHorizontal className="w-4 h-4 text-sky-300" />
+                <SlidersHorizontal
+                  className={`w-4 h-4 ${activeTheme.accentTextClass}`}
+                />
                 <span>
                   {mode === 'ONLINE_FRIENDS'
                     ? 'Online Friends'
@@ -1021,7 +1072,7 @@ export default function App() {
                   soundEngine.play('select');
                   setOnlineFriendsOpen(true);
                 }}
-                className="min-h-[44px] rounded-xl border border-sky-400/45 bg-sky-400/15 text-xs font-semibold text-sky-200 hover:bg-sky-400/25 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3 shadow-[inset_0_1px_0_rgba(186,230,253,0.18)]"
+                className={`min-h-[44px] rounded-xl border text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3 ${activeTheme.accentTextClass} ${activeTheme.accentBgClass} ${activeTheme.accentBorderClass}`}
               >
                 <Users className="w-4 h-4" />
                 <span>Friends Lobby</span>
@@ -1037,8 +1088,9 @@ export default function App() {
               subtitleLabel={
                 mode === 'VS_COMPUTER'
                   ? DIFFICULTY_LABELS[difficulty]
-                  : 'Sapphire'
+                  : p2PieceSpec.label
               }
+              pieceColor={p2PieceSpec}
               isComputer={mode === 'VS_COMPUTER'}
               isThinking={isComputerTurn}
               isCurrentTurn={displayState.currentTurn === 2}
@@ -1050,8 +1102,10 @@ export default function App() {
             />
 
             {/* Turn & Phase Prompt Card */}
-            <div className="rounded-2xl border border-sky-400/20 futuristic-surface p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs text-sky-300/90">
+            <div className="rounded-2xl border border-white/15 futuristic-surface p-4 space-y-2">
+              <div
+                className={`flex items-center justify-between text-xs ${activeTheme.accentTextClass}`}
+              >
                 <span>{phaseLabel}</span>
                 <span className="font-mono-num">
                   Move {displayState.moveCount}
@@ -1072,7 +1126,8 @@ export default function App() {
             <PlayerHud
               player={1}
               playerName={player1Label}
-              subtitleLabel="Ruby"
+              subtitleLabel={p1PieceSpec.label}
+              pieceColor={p1PieceSpec}
               isCurrentTurn={displayState.currentTurn === 1}
               phase={displayState.phase}
               piecesInHand={displayState.piecesInHand[1]}
@@ -1216,6 +1271,7 @@ export default function App() {
         selectedMode={draftMode}
         selectedDifficulty={draftDifficulty}
         canClose={hasStartedOnce}
+        themeId={appearance.themeId}
         onSelectMode={(nextMode) => {
           soundEngine.unlock();
           setDraftMode(nextMode);
@@ -1226,7 +1282,10 @@ export default function App() {
           setDraftDifficulty(nextDiff);
           soundEngine.play('select');
         }}
-        onStartGame={handleStartMatch}
+        onStartComputerMatch={(diff) => startLocalMode('VS_COMPUTER', diff)}
+        onStartTwoPlayerMatch={() =>
+          startLocalMode('TWO_PLAYER', draftDifficulty)
+        }
         onOpenOnlineFriends={() => {
           soundEngine.unlock();
           soundEngine.play('select');
@@ -1337,6 +1396,13 @@ export default function App() {
         </div>
       )}
 
+      <SettingsModal
+        open={settingsOpen}
+        appearance={appearance}
+        onChangeAppearance={handleChangeAppearance}
+        onClose={() => setSettingsOpen(false)}
+      />
+
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
 
       <VictoryModal
@@ -1354,6 +1420,7 @@ export default function App() {
             : 'Player 2'
         }
         localOnlinePlayer={localOnlinePlayer}
+        appearance={appearance}
         onInspectBoard={() => setVictoryDismissed(true)}
         onRestart={handleRestart}
         onChangeMode={handleOpenModeSetup}

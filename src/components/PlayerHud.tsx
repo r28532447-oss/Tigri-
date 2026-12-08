@@ -1,11 +1,13 @@
 import React from 'react';
 import { Bot } from 'lucide-react';
 import { GamePhase, Player } from '../types/game';
+import { PIECE_COLORS, PieceColorSpec } from '../utils/appearance';
 
 interface PlayerHudProps {
   player: Player;
   playerName?: string;
   subtitleLabel?: string;
+  pieceColor?: PieceColorSpec;
   isComputer?: boolean;
   isThinking?: boolean;
   isCurrentTurn: boolean;
@@ -20,6 +22,7 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
   player,
   playerName,
   subtitleLabel,
+  pieceColor,
   isComputer = false,
   isThinking = false,
   isCurrentTurn,
@@ -30,8 +33,10 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
   isWinner,
 }) => {
   const isP1 = player === 1;
+  const spec =
+    pieceColor ?? (isP1 ? PIECE_COLORS.ruby : PIECE_COLORS.sapphire);
   const displayName = playerName ?? `Player ${player}`;
-  const displaySub = subtitleLabel ?? (isP1 ? 'Ruby' : 'Sapphire');
+  const displaySub = subtitleLabel ?? spec.label;
   const totalRemaining = piecesInHand + piecesOnBoard;
   const eliminatedCount = Math.max(0, 9 - totalRemaining);
 
@@ -53,10 +58,10 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
   const activeSurface = isWinner
     ? 'border-sky-400/75 bg-gradient-to-br from-[#0F233D] to-[#0A1428] shadow-[0_0_24px_rgba(56,189,248,0.18),inset_0_1px_0_rgba(186,230,253,0.22)]'
     : isCurrentTurn
-      ? isP1
-        ? 'border-rose-400/70 bg-gradient-to-br from-[#241322] to-[#111326] shadow-[0_0_22px_rgba(244,63,94,0.16),inset_0_1px_0_rgba(253,164,175,0.2)]'
-        : 'border-sky-400/70 bg-gradient-to-br from-[#10203A] to-[#0B1325] shadow-[0_0_22px_rgba(56,189,248,0.16),inset_0_1px_0_rgba(186,230,253,0.2)]'
+      ? `${spec.hudBorderActive} bg-gradient-to-br ${spec.hudBgActive} shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]`
       : 'border-slate-400/15 bg-[#0A1324]/90 opacity-85';
+
+  const gradId = `hudPieceGrad-${player}-${spec.id}`;
 
   return (
     <div
@@ -67,44 +72,60 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
         {/* Left: Futuristic piece token emblem + name + counts */}
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" aria-hidden="true">
-            {isP1 ? (
-              <svg viewBox="0 0 40 40" className="w-full h-full">
-                <defs>
-                  <radialGradient id="hudP1Alloy" cx="32%" cy="28%" r="74%">
-                    <stop offset="0%" stopColor="#FDA4AF" />
-                    <stop offset="35%" stopColor="#F43F5E" />
-                    <stop offset="100%" stopColor="#881337" />
-                  </radialGradient>
-                </defs>
-                <circle cx="20" cy="20" r="18" fill="#09101E" stroke="#FDA4AF" strokeOpacity="0.4" strokeWidth="1" />
-                <circle cx="20" cy="20" r="15.5" fill="url(#hudP1Alloy)" />
-                <circle cx="20" cy="20" r="12" fill="none" stroke="#FFE4E6" strokeWidth="1" strokeDasharray="5 3" opacity="0.7" />
-                <circle cx="20" cy="20" r="8.5" fill="#1A050B" stroke="#FB7185" strokeWidth="1" />
-                <polygon points="20,14 26,20 20,26 14,20" fill="#FFF1F2" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 40 40" className="w-full h-full">
-                <defs>
-                  <radialGradient id="hudP2Alloy" cx="32%" cy="28%" r="74%">
-                    <stop offset="0%" stopColor="#BAE6FD" />
-                    <stop offset="35%" stopColor="#38BDF8" />
-                    <stop offset="100%" stopColor="#0C4A6E" />
-                  </radialGradient>
-                </defs>
-                <circle cx="20" cy="20" r="18" fill="#09101E" stroke="#BAE6FD" strokeOpacity="0.4" strokeWidth="1" />
-                <circle cx="20" cy="20" r="15.5" fill="url(#hudP2Alloy)" />
-                <circle cx="20" cy="20" r="12" fill="none" stroke="#E0F2FE" strokeWidth="1" strokeDasharray="5 3" opacity="0.7" />
-                <circle cx="20" cy="20" r="8.5" fill="#041326" stroke="#38BDF8" strokeWidth="1" />
+            <svg viewBox="0 0 40 40" className="w-full h-full">
+              <defs>
+                <radialGradient id={gradId} cx="32%" cy="28%" r="74%">
+                  <stop offset="0%" stopColor={spec.stopLight} />
+                  <stop offset="35%" stopColor={spec.stopMid} />
+                  <stop offset="100%" stopColor={spec.stopDark} />
+                </radialGradient>
+              </defs>
+              <circle
+                cx="20"
+                cy="20"
+                r="18"
+                fill="#09101E"
+                stroke={spec.stopLight}
+                strokeOpacity="0.4"
+                strokeWidth="1"
+              />
+              <circle cx="20" cy="20" r="15.5" fill={`url(#${gradId})`} />
+              <circle
+                cx="20"
+                cy="20"
+                r="12"
+                fill="none"
+                stroke={spec.emblemLight}
+                strokeWidth="1"
+                strokeDasharray="5 3"
+                opacity="0.7"
+              />
+              <circle
+                cx="20"
+                cy="20"
+                r="8.5"
+                fill={spec.wellBottom}
+                stroke={spec.rimStroke}
+                strokeWidth="1"
+              />
+              {isP1 ? (
                 <polygon
-                  points="20,14.5 24.8,17.2 24.8,22.8 20,25.5 15.2,22.8 15.2,17.2"
-                  fill="none"
-                  stroke="#E0F2FE"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
+                  points="20,14 26,20 20,26 14,20"
+                  fill={spec.emblemLight}
                 />
-                <circle cx="20" cy="20" r="2" fill="#7DD3FC" />
-              </svg>
-            )}
+              ) : (
+                <>
+                  <polygon
+                    points="20,14.5 24.8,17.2 24.8,22.8 20,25.5 15.2,22.8 15.2,17.2"
+                    fill="none"
+                    stroke={spec.emblemLight}
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="20" cy="20" r="2" fill={spec.emblemMid} />
+                </>
+              )}
+            </svg>
           </div>
 
           <div className="min-w-0">
@@ -145,9 +166,7 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
               isWinner
                 ? 'text-sky-300'
                 : isCurrentTurn
-                  ? isP1
-                    ? 'text-rose-300'
-                    : 'text-sky-300'
+                  ? spec.hudTextActive
                   : 'text-[#64748B]'
             }`}
           >
@@ -174,13 +193,9 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
               key={idx}
               className={`h-2 flex-1 rounded-[3px] transition-colors duration-150 ${
                 isInHand
-                  ? isP1
-                    ? 'bg-gradient-to-r from-rose-500 to-rose-400 shadow-[0_0_6px_rgba(244,63,94,0.45)]'
-                    : 'bg-gradient-to-r from-sky-500 to-cyan-400 shadow-[0_0_6px_rgba(56,189,248,0.45)]'
+                  ? `bg-gradient-to-r ${spec.barGradient}`
                   : isOnBoard
-                    ? isP1
-                      ? 'bg-rose-500/35 border border-rose-400/55'
-                      : 'bg-sky-500/35 border border-sky-400/55'
+                    ? `${spec.barBoardClass} border`
                     : 'bg-slate-800/70 border border-white/5'
               }`}
             />
