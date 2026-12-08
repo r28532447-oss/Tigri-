@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Check,
-  Contact,
   Edit3,
   Search,
   Share2,
@@ -17,59 +16,6 @@ import {
   PublicPlayer,
   UserProfile,
 } from '../services/onlineFriends';
-
-interface ContactsManagerNavigator extends Navigator {
-  contacts?: {
-    select: (
-      properties: Array<'name' | 'tel' | 'email'>,
-      options?: { multiple?: boolean }
-    ) => Promise<Array<{ name?: string[] }>>;
-  };
-}
-
-const CONTACT_NAMES_STORAGE_KEY = 'rajantigri_contact_names_v1';
-
-function loadSavedContactNames(): string[] {
-  try {
-    const raw = localStorage.getItem(CONTACT_NAMES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((x): x is string => typeof x === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveContactNames(names: string[]) {
-  try {
-    localStorage.setItem(
-      CONTACT_NAMES_STORAGE_KEY,
-      JSON.stringify(names.slice(0, 300))
-    );
-  } catch {
-    // Ignore storage limits
-  }
-}
-
-function matchesSavedContact(
-  playerName: string,
-  savedContactNames: string[]
-): boolean {
-  if (savedContactNames.length === 0) return false;
-  const pLower = playerName.trim().toLowerCase();
-  if (!pLower) return false;
-  return savedContactNames.some((c) => {
-    const cLower = c.trim().toLowerCase();
-    if (!cLower) return false;
-    return (
-      pLower === cLower ||
-      pLower.includes(cLower) ||
-      cLower.includes(pLower)
-    );
-  });
-}
 
 interface OnlineFriendsModalProps {
   open: boolean;
@@ -124,21 +70,12 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [savedContactNames, setSavedContactNames] = useState<string[]>(() =>
-    loadSavedContactNames()
-  );
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [anonDisabledHelp, setAnonDisabledHelp] = useState(false);
 
-  const supportsContactPicker =
-    typeof navigator !== 'undefined' &&
-    'contacts' in navigator &&
-    typeof (navigator as ContactsManagerNavigator).contacts?.select ===
-      'function';
-
-  // Split OTHER players (excluding self) into: (1) Contacts & Invite Link Friends on top, (2) All other app users below
+  // Split OTHER players (excluding self) into: (1) Invited friend on top, (2) All other app users below
   const { contactPlayers, otherPlayers } = useMemo(() => {
     const map = new Map<string, PublicPlayer>();
     if (highlightedFriend && highlightedFriend.uid !== authUser?.uid) {
@@ -159,10 +96,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
     const others: PublicPlayer[] = [];
 
     for (const p of filtered) {
-      const isContact =
-        (highlightedFriend && highlightedFriend.uid === p.uid) ||
-        matchesSavedContact(p.displayName, savedContactNames);
-      if (isContact) {
+      if (highlightedFriend && highlightedFriend.uid === p.uid) {
         contacts.push(p);
       } else {
         others.push(p);
@@ -170,7 +104,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
     }
 
     return { contactPlayers: contacts, otherPlayers: others };
-  }, [highlightedFriend, publicPlayers, authUser, searchQuery, savedContactNames]);
+  }, [highlightedFriend, publicPlayers, authUser, searchQuery]);
 
   if (!open) return null;
 
@@ -248,34 +182,6 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
       setErrorMsg(err instanceof Error ? err.message : 'Could not update name.');
     } finally {
       setBusyAction(null);
-    }
-  };
-
-  const handleSyncContacts = async () => {
-    setErrorMsg(null);
-    setInfoMsg(null);
-    try {
-      const nav = navigator as ContactsManagerNavigator;
-      const picked = await nav.contacts?.select(['name'], { multiple: true });
-      if (!picked || picked.length === 0) return;
-
-      const pickedNames = picked
-        .flatMap((c) => c.name || [])
-        .map((n) => n.trim())
-        .filter(Boolean);
-
-      if (pickedNames.length > 0) {
-        const merged = Array.from(
-          new Set([...savedContactNames, ...pickedNames])
-        );
-        setSavedContactNames(merged);
-        saveContactNames(merged);
-        setInfoMsg(
-          `${pickedNames.length} contact(s) upar list me add kar diye gaye!`
-        );
-      }
-    } catch {
-      // User cancelled picker
     }
   };
 
@@ -441,10 +347,6 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
             >
               Play with Your Friends Online
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-[#94A3B8]">
-              Naam ke side me Request dabaa kar seedhe live khelein aur mic par
-              baat karein.
-            </p>
           </div>
           <button
             type="button"
@@ -738,17 +640,6 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                   <span>Share Link</span>
                 </button>
               </div>
-
-              {supportsContactPicker && (
-                <button
-                  type="button"
-                  onClick={() => void handleSyncContacts()}
-                  className="w-full min-h-[38px] px-3 rounded-xl bg-white/8 border border-white/10 text-[#E2E8F0] text-xs font-medium hover:bg-white/12 flex items-center justify-center gap-1.5 whitespace-nowrap"
-                >
-                  <Contact className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                  <span>Apne Contacts Ko List Me Upar Laayein</span>
-                </button>
-              )}
 
               {/* Search Bar */}
               <div className="relative">
