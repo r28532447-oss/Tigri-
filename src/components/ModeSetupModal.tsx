@@ -11,6 +11,7 @@ interface ModeSetupModalProps {
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: AIDifficulty) => void;
   onStartGame: () => void;
+  onOpenOnlineFriends: () => void;
   onClose: () => void;
 }
 
@@ -32,6 +33,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
   onSelectMode,
   onSelectDifficulty,
   onStartGame,
+  onOpenOnlineFriends,
   onClose,
 }) => {
   if (!open) return null;
@@ -171,18 +173,18 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
 
           <button
             type="button"
-            onClick={() => onSelectMode('ONLINE_FRIENDS')}
+            onClick={onOpenOnlineFriends}
             className={`w-full text-left rounded-2xl border p-3.5 sm:p-4 transition-all flex items-center gap-3.5 min-h-[68px] ${
               selectedMode === 'ONLINE_FRIENDS'
                 ? 'border-cyan-400/80 bg-cyan-400/12 shadow-[0_0_0_1px_rgba(34,211,238,0.25)]'
-                : 'border-white/10 bg-[#091020]/70 hover:bg-white/5'
+                : 'border-white/10 bg-[#091020]/70 hover:bg-cyan-400/10 hover:border-cyan-400/50'
             }`}
           >
             <div
               className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border ${
                 selectedMode === 'ONLINE_FRIENDS'
                   ? 'bg-cyan-400 text-[#07101F] border-cyan-300'
-                  : 'bg-white/5 text-[#CBD5E1] border-white/10'
+                  : 'bg-cyan-400/15 text-cyan-300 border-cyan-400/30'
               }`}
             >
               <Wifi className="w-5 h-5" />
@@ -192,20 +194,12 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
                 <span className="font-display font-bold text-base text-[#F1F5F9]">
                   Play with Your Friends Online
                 </span>
-                <span
-                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                    selectedMode === 'ONLINE_FRIENDS'
-                      ? 'border-cyan-400'
-                      : 'border-white/30'
-                  }`}
-                >
-                  {selectedMode === 'ONLINE_FRIENDS' && (
-                    <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                  )}
+                <span className="text-[11px] font-bold text-cyan-300 whitespace-nowrap shrink-0">
+                  Open →
                 </span>
               </div>
               <p className="text-xs text-[#94A3B8] mt-0.5">
-                Pick a friend online, play live &amp; talk on mic during the match.
+                Seedhe doston ko dekhein, request bhejein aur mic par baat karein.
               </p>
             </div>
           </button>

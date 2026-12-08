@@ -20,10 +20,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return request.auth.token.email_verified == true;
-    }
-
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
@@ -164,13 +160,13 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isValidId(userId)
         && isOwner(userId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidUserProfile(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
         && isOwner(userId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
@@ -185,12 +181,12 @@ service cloud.firestore {
       allow list: if isSignedIn() && resource.data.isPublic == true;
       allow create: if isValidId(userId)
         && isOwner(userId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidPublicPlayer(incoming())
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
         && isOwner(userId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidPublicPlayer(incoming())
         && incoming().uid == existing().uid
         && incoming().updatedAt == request.time
@@ -206,7 +202,7 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
       allow create: if isSignedIn()
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidId(requestId)
         && isValidMatchRequest(incoming())
         && incoming().id == requestId
@@ -217,7 +213,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/players/$(incoming().toUid));
       allow update: if isSignedIn()
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidId(requestId)
         && isValidMatchRequest(incoming())
         && existing().status == 'PENDING'
@@ -264,7 +260,7 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && request.auth.uid in resource.data.participantUids;
       allow create: if isSignedIn()
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidId(matchId)
         && isValidOnlineMatch(incoming())
         && incoming().id == matchId
@@ -279,7 +275,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/players/$(incoming().player1Uid))
         && exists(/databases/$(database)/documents/players/$(incoming().player2Uid));
       allow update: if isSignedIn()
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidId(matchId)
         && isValidOnlineMatch(incoming())
         && incoming().id == existing().id
@@ -335,7 +331,7 @@ service cloud.firestore {
           && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantUids;
         allow list: if false;
         allow create, update: if isSignedIn()
-          && isVerifiedUser()
+          && isSignedIn()
           && isValidId(matchId)
           && docId == 'state'
           && isValidVoiceSession(incoming())
@@ -351,7 +347,7 @@ service cloud.firestore {
           && isValidId(matchId)
           && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantUids;
         allow create: if isSignedIn()
-          && isVerifiedUser()
+          && isSignedIn()
           && isValidId(matchId)
           && isValidId(candidateId)
           && isValidIceCandidate(incoming())

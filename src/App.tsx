@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  User,
+  onAuthStateChanged,
+  signInAnonymously,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
 import {
   BookOpen,
   Check,
@@ -104,6 +111,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [publicPlayers, setPublicPlayers] = useState<PublicPlayer[]>([]);
   const [highlightedFriend, setHighlightedFriend] =
@@ -129,6 +137,7 @@ export default function App() {
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 
   const pendingAIMoveRef = useRef<AIMovePair | null>(null);
+  const pendingNameRef = useRef<string | undefined>(undefined);
   const pendingOutgoingIdsRef = useRef<Set<string>>(new Set());
   const prevOnlineSyncRef = useRef<{
     matchId: string;
@@ -159,11 +168,12 @@ export default function App() {
     }
   }, [isInstalled, entryChoiceOpen]);
 
-  // Auth Readiness Gate & 1-Tap Auto-Registration
+  // Auth Readiness Gate & Auto-Profile Sync
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setAuthUser(user);
       setAuthReady(true);
+      setProfileError(null);
 
       if (!user) {
         setUserProfile(null);
@@ -179,8 +189,10 @@ export default function App() {
       }
 
       setProfileLoading(true);
+      const preferred = pendingNameRef.current;
+      pendingNameRef.current = undefined;
       try {
-        const profile = await ensureUserAndPlayerProfile(user);
+        const profile = await ensureUserAndPlayerProfile(user, preferred);
         setUserProfile(profile);
 
         if (invitedFriendUid && invitedFriendUid !== user.uid) {
@@ -189,6 +201,7 @@ export default function App() {
         }
       } catch (err) {
         console.error('Failed to ensure user profile:', err);
+        setProfileError('Profile load karne me dikkat aayi — apna naam daal kar dobara try karein.');
       } finally {
         setProfileLoading(false);
       }
@@ -560,7 +573,32 @@ export default function App() {
     });
   }, []);
 
+  const handleSignInWithName = useCallback(async (rawName: string) => {
+    const cleanName = rawName.trim().slice(0, 40);
+    if (!cleanName) {
+      throw new Error('Please enter your name.');
+    }
+    setProfileError(null);
+    pendingNameRef.current = cleanName;
+
+    if (auth.currentUser) {
+      await updateProfile(auth.currentUser, { displayName: cleanName }).catch(
+        () => {}
+      );
+      const profile = await ensureUserAndPlayerProfile(
+        auth.currentUser,
+        cleanName
+      );
+      setUserProfile(profile);
+      return;
+    }
+
+    const cred = await signInAnonymously(auth);
+    await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+  }, []);
+
   const handleSignInWithGoogle = useCallback(async () => {
+    setProfileError(null);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: unknown) {
@@ -1127,6 +1165,13 @@ export default function App() {
           soundEngine.play('select');
         }}
         onStartGame={handleStartMatch}
+        onOpenOnlineFriends={() => {
+          soundEngine.unlock();
+          soundEngine.play('select');
+          setDraftMode('ONLINE_FRIENDS');
+          setSetupOpen(false);
+          setOnlineFriendsOpen(true);
+        }}
         onClose={() => setSetupOpen(false)}
       />
 
@@ -1135,12 +1180,14 @@ export default function App() {
         authReady={authReady}
         authUser={authUser}
         profileLoading={profileLoading}
+        profileError={profileError}
         userProfile={userProfile}
         publicPlayers={publicPlayers}
         highlightedFriend={highlightedFriend}
         incomingRequests={incomingRequests}
         outgoingRequests={outgoingRequests}
         activeMatches={activeMatches}
+        onSignInWithName={handleSignInWithName}
         onSignInWithGoogle={handleSignInWithGoogle}
         onSignOut={async () => {
           if (authUser) {

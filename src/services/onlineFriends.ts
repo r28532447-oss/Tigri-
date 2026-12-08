@@ -236,12 +236,13 @@ function createInitialOnlineMatchFields(
 }
 
 /**
- * Automatically ensures the signed-in Google user has both their private
- * `users/{uid}` profile and their non-PII `players/{uid}` card in the lobby.
- * No phone number is ever requested or stored.
+ * Automatically ensures the signed-in user (Anonymous Name login or Google)
+ * has both their `users/{uid}` profile and non-PII `players/{uid}` card.
+ * Safely migrates any legacy profile documents that had old phone fields.
  */
 export async function ensureUserAndPlayerProfile(
-  user: User
+  user: User,
+  preferredName?: string
 ): Promise<UserProfile> {
   const uid = user.uid;
   const userRef = doc(db, 'users', uid);
@@ -258,21 +259,44 @@ export async function ensureUserAndPlayerProfile(
     handleFirestoreError(error, OperationType.GET, `users/${uid}`);
   }
 
-  const fallbackName =
-    sanitizeName(user.displayName || user.email?.split('@')[0] || '') ||
-    'RajanTigri Player';
   const existingData = userSnap.exists()
-    ? (userSnap.data() as Partial<UserProfile>)
+    ? (userSnap.data() as Record<string, unknown>)
     : null;
 
+  const hasLegacyFields = Boolean(
+    existingData &&
+      ('phoneNumber' in existingData || 'phoneHash' in existingData)
+  );
+
+  // Cleanly remove legacy phone-era user doc before recreating with the simplified schema
+  if (hasLegacyFields) {
+    try {
+      await deleteDoc(userRef);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
+    }
+  }
+
+  const existingDisplayName =
+    typeof existingData?.displayName === 'string'
+      ? sanitizeName(existingData.displayName)
+      : '';
+  const cleanPreferred = sanitizeName(preferredName || '');
+  const fallbackName =
+    sanitizeName(user.displayName || user.email?.split('@')[0] || '') || '';
+
   const displayName =
-    sanitizeName(existingData?.displayName || '') || fallbackName;
-  const photoUrl =
-    sanitizePhotoUrl(user.photoURL) || sanitizePhotoUrl(existingData?.photoUrl);
+    cleanPreferred || existingDisplayName || fallbackName || 'Player';
+
+  const existingPhoto =
+    typeof existingData?.photoUrl === 'string'
+      ? sanitizePhotoUrl(existingData.photoUrl)
+      : '';
+  const photoUrl = sanitizePhotoUrl(user.photoURL) || existingPhoto;
 
   const batch = writeBatch(db);
 
-  if (!userSnap.exists()) {
+  if (!userSnap.exists() || hasLegacyFields) {
     batch.set(userRef, {
       uid,
       displayName,
@@ -285,24 +309,11 @@ export async function ensureUserAndPlayerProfile(
     existingData?.photoUrl !== photoUrl ||
     !('photoUrl' in existingData)
   ) {
-    // Handles legacy docs cleanly while preserving createdAt
-    if (existingData?.createdAt) {
-      batch.set(userRef, {
-        uid,
-        displayName,
-        photoUrl,
-        createdAt: existingData.createdAt,
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      batch.set(userRef, {
-        uid,
-        displayName,
-        photoUrl,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
+    batch.update(userRef, {
+      displayName,
+      photoUrl,
+      updatedAt: serverTimestamp(),
+    });
   }
 
   if (!playerSnap.exists()) {
@@ -420,7 +431,7 @@ export function subscribePublicPlayers(
   const q = query(
     collection(db, path),
     where('isPublic', '==', true),
-    limit(40)
+    limit(100)
   );
 
   return onSnapshot(
