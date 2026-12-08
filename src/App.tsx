@@ -27,6 +27,7 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { RulesModal } from './components/RulesModal';
 import { SplashScreen } from './components/SplashScreen';
 import { VictoryModal } from './components/VictoryModal';
+import { WelcomeNameModal } from './components/WelcomeNameModal';
 import {
   AIMovePair,
   chooseAIMove,
@@ -106,6 +107,22 @@ export default function App() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [victoryDismissed, setVictoryDismissed] = useState(false);
   const [swUpdateReady, setSwUpdateReady] = useState(false);
+  const [savedLocalName, setSavedLocalName] = useState<string>(() => {
+    try {
+      return localStorage.getItem('rajantigri_player_name_v2')?.trim() || '';
+    } catch {
+      return '';
+    }
+  });
+  const [hasEnteredNameV2, setHasEnteredNameV2] = useState<boolean>(() => {
+    try {
+      return Boolean(
+        localStorage.getItem('rajantigri_player_name_v2')?.trim()
+      );
+    } catch {
+      return false;
+    }
+  });
 
   // Firebase Auth & Online Friends state
   const [authReady, setAuthReady] = useState(false);
@@ -383,8 +400,11 @@ export default function App() {
     authUser?.uid ?? null
   );
 
+  const welcomeNameOpen = !showSplash && !hasEnteredNameV2;
+
   const isComputerTurn =
     !showSplash &&
+    !welcomeNameOpen &&
     !entryChoiceOpen &&
     !setupOpen &&
     !onlineFriendsOpen &&
@@ -421,7 +441,9 @@ export default function App() {
 
   const handleNodeClick = useCallback(
     (nodeId: number) => {
-      if (entryChoiceOpen || setupOpen || onlineFriendsOpen) return;
+      if (welcomeNameOpen || entryChoiceOpen || setupOpen || onlineFriendsOpen) {
+        return;
+      }
 
       if (mode === 'ONLINE_FRIENDS') {
         if (!activeOnlineMatch || !authUser) return;
@@ -445,6 +467,7 @@ export default function App() {
       applyAndTrackMove(gameState, nodeId);
     },
     [
+      welcomeNameOpen,
       entryChoiceOpen,
       setupOpen,
       onlineFriendsOpen,
@@ -578,6 +601,13 @@ export default function App() {
     if (!cleanName) {
       throw new Error('Please enter your name.');
     }
+    try {
+      localStorage.setItem('rajantigri_player_name_v2', cleanName);
+    } catch {
+      // Ignore storage error
+    }
+    setSavedLocalName(cleanName);
+    setHasEnteredNameV2(true);
     setProfileError(null);
     pendingNameRef.current = cleanName;
 
@@ -750,6 +780,7 @@ export default function App() {
     incomingRequests.length > 0 &&
     !onlineFriendsOpen &&
     !showSplash &&
+    !welcomeNameOpen &&
     !entryChoiceOpen;
 
   return (
@@ -1138,8 +1169,34 @@ export default function App() {
         </div>
       </main>
 
+      <WelcomeNameModal
+        open={welcomeNameOpen}
+        defaultName={
+          savedLocalName ||
+          userProfile?.displayName ||
+          authUser?.displayName ||
+          ''
+        }
+        onSubmitName={async (enteredName) => {
+          const cleanName = enteredName.trim().slice(0, 40);
+          try {
+            localStorage.setItem('rajantigri_player_name_v2', cleanName);
+          } catch {
+            // Ignore storage error
+          }
+          setSavedLocalName(cleanName);
+          setHasEnteredNameV2(true);
+          try {
+            await handleSignInWithName(cleanName);
+          } catch (err) {
+            // Do not block offline play if Anonymous Auth is not yet enabled
+            console.warn('Background name sync skipped:', err);
+          }
+        }}
+      />
+
       <EntryChoiceModal
-        open={entryChoiceOpen}
+        open={!welcomeNameOpen && entryChoiceOpen}
         onPlayOnline={() => {
           soundEngine.unlock();
           soundEngine.play('select');
@@ -1150,7 +1207,12 @@ export default function App() {
       />
 
       <ModeSetupModal
-        open={!entryChoiceOpen && setupOpen && !onlineFriendsOpen}
+        open={
+          !welcomeNameOpen &&
+          !entryChoiceOpen &&
+          setupOpen &&
+          !onlineFriendsOpen
+        }
         selectedMode={draftMode}
         selectedDifficulty={draftDifficulty}
         canClose={hasStartedOnce}
@@ -1176,7 +1238,7 @@ export default function App() {
       />
 
       <OnlineFriendsModal
-        open={onlineFriendsOpen}
+        open={!welcomeNameOpen && onlineFriendsOpen}
         authReady={authReady}
         authUser={authUser}
         profileLoading={profileLoading}
@@ -1202,6 +1264,15 @@ export default function App() {
             name,
             userProfile?.photoUrl || authUser.photoURL || ''
           );
+          try {
+            localStorage.setItem(
+              'rajantigri_player_name_v2',
+              updated.displayName
+            );
+          } catch {
+            // Ignore storage error
+          }
+          setSavedLocalName(updated.displayName);
           setUserProfile(updated);
         }}
         onSendInvite={async (target) => {

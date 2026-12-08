@@ -4,9 +4,7 @@ import {
   Check,
   Contact,
   Edit3,
-  LogOut,
   Search,
-  Send,
   Share2,
   UserPlus,
   Users,
@@ -140,7 +138,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
     typeof (navigator as ContactsManagerNavigator).contacts?.select ===
       'function';
 
-  // Split players into: (1) Contacts & Invite Link Friends on top, (2) All other app users below
+  // Split OTHER players (excluding self) into: (1) Contacts & Invite Link Friends on top, (2) All other app users below
   const { contactPlayers, otherPlayers } = useMemo(() => {
     const map = new Map<string, PublicPlayer>();
     if (highlightedFriend && highlightedFriend.uid !== authUser?.uid) {
@@ -177,7 +175,9 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
   if (!open) return null;
 
   const isLoading = !authReady || (Boolean(authUser) && profileLoading);
-  const isLoggedInReady = Boolean(authReady && authUser && !profileLoading && userProfile);
+  const isLoggedInReady = Boolean(
+    authReady && authUser && !profileLoading && userProfile
+  );
   const needsNameLogin = !isLoading && !isLoggedInReady;
 
   const handleNameLoginSubmit = async (e: React.FormEvent) => {
@@ -207,9 +207,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
           'Firebase Console me Anonymous Login abhi OFF hai. Neeche steps dekh kar ON karein ya Google se login karein.'
         );
       } else {
-        setErrorMsg(
-          err instanceof Error ? err.message : 'Login nahi ho paya.'
-        );
+        setErrorMsg(err instanceof Error ? err.message : 'Login nahi ho paya.');
       }
     } finally {
       setBusyAction(null);
@@ -380,7 +378,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
           </div>
         </div>
 
-        {/* Request button right next to player's name */}
+        {/* Request button right next to every other player's name */}
         {outgoing?.status === 'ACCEPTED' && outgoing.matchId ? (
           <button
             type="button"
@@ -402,9 +400,9 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
             type="button"
             disabled={busyAction === `invite_${player.uid}`}
             onClick={() => void handleSendPlayerRequest(player)}
-            className="min-h-[38px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 disabled:opacity-60 flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="min-h-[38px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 disabled:opacity-60 flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
-            <Send className="w-3.5 h-3.5" />
+            <UserPlus className="w-3.5 h-3.5" />
             <span>
               {busyAction === `invite_${player.uid}` ? 'Sending...' : 'Request'}
             </span>
@@ -444,8 +442,8 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
               Play with Your Friends Online
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-[#94A3B8]">
-              Apne naam se login karein, sabhi app players dekhein aur naam ke
-              side me Request bhej kar live khelte waqt mic par baat karein.
+              Naam ke side me Request dabaa kar seedhe live khelein aur mic par
+              baat karein.
             </p>
           </div>
           <button
@@ -475,9 +473,16 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
             <div className="font-bold text-amber-200">
               Anonymous Name Login ON karne ke 3 asaan steps:
             </div>
-            <p>1. Firebase Console me Authentication → Sign-in method kholein.</p>
-            <p>2. &quot;Add new provider&quot; par tap karke Anonymous chunein.</p>
-            <p>3. Enable karke Save kar dein — phir sirf Naam se login chal jayega!</p>
+            <p>
+              1. Firebase Console me Authentication → Sign-in method kholein.
+            </p>
+            <p>
+              2. &quot;Add new provider&quot; par tap karke Anonymous chunein.
+            </p>
+            <p>
+              3. Enable karke Save kar dein — phir sirf Naam se login chal
+              jayega!
+            </p>
           </div>
         )}
 
@@ -488,7 +493,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
           </div>
         )}
 
-        {/* Step 1: Name Login Form (Always visible when user has not completed profile/login) */}
+        {/* Step 1: Name Login Form */}
         {needsNameLogin && (
           <div className="mt-5 rounded-2xl border border-white/10 bg-[#091020]/75 p-4 space-y-3.5">
             <form onSubmit={handleNameLoginSubmit} className="space-y-3">
@@ -546,82 +551,71 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
         {/* Step 2: Direct Friends & All App Users Lobby */}
         {isLoggedInReady && userProfile && authUser && (
           <div className="mt-4 space-y-4">
-            {/* My Profile Strip */}
-            <div className="rounded-2xl border border-white/10 bg-[#091020]/75 px-3.5 py-3">
+            {/* Subtle Self Status Chip (No confusing arrow icon, no Request button on self) */}
+            <div className="rounded-2xl border border-white/10 bg-[#091020]/75 px-3.5 py-2.5">
               {!editingName ? (
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {userProfile.photoUrl ? (
-                      <img
-                        src={userProfile.photoUrl}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        className="w-9 h-9 rounded-full object-cover border border-cyan-400/40 shrink-0"
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-full bg-cyan-400/20 border border-cyan-400/40 flex items-center justify-center text-sm font-bold text-cyan-200 shrink-0">
-                        {userProfile.displayName.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#F1F5F9] truncate">
-                        {userProfile.displayName}
-                      </div>
-                      <div className="text-[11px] text-emerald-300 flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
-                        <span>Online</span>
-                      </div>
-                    </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                    <span className="text-xs text-[#94A3B8] shrink-0">
+                      You:
+                    </span>
+                    <span className="text-sm font-bold text-[#F1F5F9] truncate">
+                      {userProfile.displayName}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNameInput(userProfile.displayName);
+                      setEditingName(true);
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg text-xs font-medium text-cyan-200 hover:text-white hover:bg-white/10 flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit Name</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <form onSubmit={handleSaveName} className="flex gap-2">
+                    <input
+                      type="text"
+                      maxLength={40}
+                      required
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      placeholder="Enter your name"
+                      className="flex-1 min-w-0 min-h-[40px] rounded-xl bg-[#0E1629] border border-white/15 px-3 text-sm text-[#F1F5F9] focus:outline-none focus:border-cyan-400"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busyAction === 'name'}
+                      className="min-h-[40px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 whitespace-nowrap"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingName(false)}
+                      className="min-h-[40px] px-2.5 rounded-xl bg-white/5 text-xs text-[#CBD5E1] hover:bg-white/10"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                  <div className="flex justify-end">
                     <button
                       type="button"
                       onClick={() => {
-                        setNameInput(userProfile.displayName);
-                        setEditingName(true);
+                        setEditingName(false);
+                        void onSignOut();
                       }}
-                      className="min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-[#CBD5E1] hover:text-white hover:bg-white/10 flex items-center gap-1"
+                      className="text-[11px] text-[#94A3B8] hover:text-red-300 underline"
                     >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Name</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void onSignOut()}
-                      className="min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-[#94A3B8] hover:text-white hover:bg-white/10 flex items-center gap-1"
-                      aria-label="Sign out"
-                      title="Sign out"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
+                      Switch account / Sign out
                     </button>
                   </div>
                 </div>
-              ) : (
-                <form onSubmit={handleSaveName} className="flex gap-2">
-                  <input
-                    type="text"
-                    maxLength={40}
-                    required
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="Enter your name"
-                    className="flex-1 min-w-0 min-h-[40px] rounded-xl bg-[#0E1629] border border-white/15 px-3 text-sm text-[#F1F5F9] focus:outline-none focus:border-cyan-400"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busyAction === 'name'}
-                    className="min-h-[40px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 whitespace-nowrap"
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingName(false)}
-                    className="min-h-[40px] px-2.5 rounded-xl bg-white/5 text-xs text-[#CBD5E1] hover:bg-white/10"
-                  >
-                    Cancel
-                  </button>
-                </form>
               )}
             </div>
 
@@ -726,35 +720,35 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
               </div>
             )}
 
-            {/* Contacts First + All Players Directory */}
+            {/* Contacts First + All Other App Players Directory */}
             <div className="rounded-2xl border border-white/10 bg-[#091020]/75 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-sm font-bold text-[#F1F5F9] flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-cyan-300" />
-                  <span>Players ({contactPlayers.length + otherPlayers.length})</span>
+                <div className="text-sm font-bold text-[#F1F5F9] flex items-center gap-1.5 whitespace-nowrap">
+                  <Users className="w-4 h-4 text-cyan-300 shrink-0" />
+                  <span>
+                    App Players ({contactPlayers.length + otherPlayers.length})
+                  </span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  {supportsContactPicker && (
-                    <button
-                      type="button"
-                      onClick={() => void handleSyncContacts()}
-                      className="min-h-[34px] px-2.5 rounded-lg bg-white/10 text-[#F1F5F9] text-xs font-medium hover:bg-white/15 flex items-center gap-1"
-                      title="Show your phone contacts at the top"
-                    >
-                      <Contact className="w-3.5 h-3.5 text-cyan-300" />
-                      <span>Contacts Upar Laayein</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void handleShareLink()}
-                    className="min-h-[34px] px-2.5 rounded-lg bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 text-xs font-semibold hover:bg-cyan-400/25 flex items-center gap-1"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>Share</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleShareLink()}
+                  className="min-h-[34px] px-3 rounded-lg bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 text-xs font-semibold hover:bg-cyan-400/25 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share Link</span>
+                </button>
               </div>
+
+              {supportsContactPicker && (
+                <button
+                  type="button"
+                  onClick={() => void handleSyncContacts()}
+                  className="w-full min-h-[38px] px-3 rounded-xl bg-white/8 border border-white/10 text-[#E2E8F0] text-xs font-medium hover:bg-white/12 flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <Contact className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <span>Apne Contacts Ko List Me Upar Laayein</span>
+                </button>
+              )}
 
               {/* Search Bar */}
               <div className="relative">
@@ -783,7 +777,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                   <p className="text-xs text-[#CBD5E1] leading-relaxed">
                     {searchQuery
                       ? 'Is naam ka koi player abhi nahi mila. Dost ko app ka link bhejein!'
-                      : 'Abhi koi aur player lobby me nahi dikh raha. Dost ko link bhejein — jaise hi woh naam daal kar login karega, yahin dikh jayega!'}
+                      : 'Abhi koi aur player lobby me nahi dikh raha. Jaise hi baaki log updated app khol kar apna naam dalenge, sabhi yahin dikh jayenge!'}
                   </p>
                   <button
                     type="button"
