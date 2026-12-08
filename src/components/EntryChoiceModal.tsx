@@ -117,7 +117,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
                 {canShowDownload ? '2. Play Online' : 'Play Online'}
               </div>
               <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-                Play right now in browser (vs Computer or 2 Players)
+                Play vs Computer, 2 Players, or Friends Online
               </p>
             </div>
           </button>

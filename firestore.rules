@@ -1,0 +1,319 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Hardened Helper Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhoneHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    // Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'phoneNumber', 'phoneHash', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'phoneNumber', 'phoneHash', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.phoneNumber is string && data.phoneNumber.size() >= 7 && data.phoneNumber.size() <= 15 && data.phoneNumber.matches('^[0-9]+$')
+        && isValidPhoneHash(data.phoneHash)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoneDirectoryEntry(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchRequest(data) {
+      return data.keys().hasAll(['id', 'fromUid', 'fromName', 'toUid', 'toName', 'status', 'matchId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'fromUid', 'fromName', 'toUid', 'toName', 'status', 'matchId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.fromUid)
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 40
+        && isValidId(data.toUid)
+        && data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 40
+        && data.fromUid != data.toUid
+        && data.status in ['PENDING', 'ACCEPTED', 'DECLINED', 'CANCELLED']
+        && data.matchId is string && data.matchId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineMatch(data) {
+      return data.keys().hasAll([
+          'id', 'player1Uid', 'player1Name', 'player2Uid', 'player2Name',
+          'participantUids', 'board', 'currentTurn', 'phase', 'p1InHand',
+          'p2InHand', 'selectedNode', 'lastActionNode', 'lastMovedFromNode',
+          'highlightedMillNodes', 'winner', 'winReason', 'moveCount',
+          'p1MillsFormed', 'p2MillsFormed', 'p1Captures', 'p2Captures',
+          'statusMessage', 'history', 'status', 'rematchMatchId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'player1Uid', 'player1Name', 'player2Uid', 'player2Name',
+          'participantUids', 'board', 'currentTurn', 'phase', 'p1InHand',
+          'p2InHand', 'selectedNode', 'lastActionNode', 'lastMovedFromNode',
+          'highlightedMillNodes', 'winner', 'winReason', 'moveCount',
+          'p1MillsFormed', 'p2MillsFormed', 'p1Captures', 'p2Captures',
+          'statusMessage', 'history', 'status', 'rematchMatchId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.player1Uid)
+        && data.player1Name is string && data.player1Name.size() >= 1 && data.player1Name.size() <= 40
+        && isValidId(data.player2Uid)
+        && data.player2Name is string && data.player2Name.size() >= 1 && data.player2Name.size() <= 40
+        && data.player1Uid != data.player2Uid
+        && data.participantUids is list
+        && data.participantUids.size() == 2
+        && data.participantUids[0] == data.player1Uid
+        && data.participantUids[1] == data.player2Uid
+        && data.board is list
+        && data.board.size() == 24
+        && data.board.hasOnly([0, 1, 2])
+        && data.currentTurn in [1, 2]
+        && data.phase in ['PLACING', 'MOVING', 'REMOVING', 'GAME_OVER']
+        && data.p1InHand is int && data.p1InHand >= 0 && data.p1InHand <= 9
+        && data.p2InHand is int && data.p2InHand >= 0 && data.p2InHand <= 9
+        && data.selectedNode is int && data.selectedNode >= -1 && data.selectedNode <= 23
+        && data.lastActionNode is int && data.lastActionNode >= -1 && data.lastActionNode <= 23
+        && data.lastMovedFromNode is int && data.lastMovedFromNode >= -1 && data.lastMovedFromNode <= 23
+        && data.highlightedMillNodes is list
+        && data.highlightedMillNodes.size() <= 12
+        && (data.highlightedMillNodes.size() == 0 || data.highlightedMillNodes[0] is int)
+        && data.winner in [0, 1, 2]
+        && data.winReason in ['', 'ZERO_PIECES', 'FEWER_THAN_THREE', 'NO_LEGAL_MOVES', 'OPPONENT_LEFT']
+        && data.moveCount is int && data.moveCount >= 0 && data.moveCount <= 5000
+        && data.p1MillsFormed is int && data.p1MillsFormed >= 0 && data.p1MillsFormed <= 500
+        && data.p2MillsFormed is int && data.p2MillsFormed >= 0 && data.p2MillsFormed <= 500
+        && data.p1Captures is int && data.p1Captures >= 0 && data.p1Captures <= 9
+        && data.p2Captures is int && data.p2Captures >= 0 && data.p2Captures <= 9
+        && data.statusMessage is string && data.statusMessage.size() <= 200
+        && data.history is list && data.history.size() <= 30
+        && (data.history.size() == 0 || data.history[0] is map)
+        && data.status in ['ACTIVE', 'FINISHED', 'ABANDONED']
+        && data.rematchMatchId is string && data.rematchMatchId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // 1. Private User Profiles (strictly owner-only for PII isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneNumber', 'phoneHash', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 2. Privacy-Safe Contact Number Lookup Directory (keyed by SHA-256 phone hash, no raw PII, no list)
+    match /phoneDirectory/{phoneHash} {
+      allow get: if isSignedIn() && isValidPhoneHash(phoneHash);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isVerifiedUser()
+        && isValidPhoneHash(phoneHash)
+        && isValidPhoneDirectoryEntry(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isVerifiedUser()
+        && isValidPhoneHash(phoneHash)
+        && isValidPhoneDirectoryEntry(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if isSignedIn()
+        && isVerifiedUser()
+        && isValidPhoneHash(phoneHash)
+        && existing().uid == request.auth.uid;
+    }
+
+    // 3. Online Friend Match Requests (sent by contact number)
+    match /matchRequests/{requestId} {
+      allow get: if isSignedIn()
+        && isValidId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && isVerifiedUser()
+        && isValidId(requestId)
+        && isValidMatchRequest(incoming())
+        && incoming().id == requestId
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().matchId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().toUid));
+      allow update: if isSignedIn()
+        && isVerifiedUser()
+        && isValidId(requestId)
+        && isValidMatchRequest(incoming())
+        && existing().status == 'PENDING'
+        && incoming().id == existing().id
+        && incoming().fromUid == existing().fromUid
+        && incoming().fromName == existing().fromName
+        && incoming().toUid == existing().toUid
+        && incoming().toName == existing().toName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Sender cancels pending request
+          (
+            existing().fromUid == request.auth.uid
+            && incoming().status == 'CANCELLED'
+            && incoming().matchId == existing().matchId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action 2: Recipient declines pending request
+          (
+            existing().toUid == request.auth.uid
+            && incoming().status == 'DECLINED'
+            && incoming().matchId == existing().matchId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action 3: Recipient accepts pending request atomically with new match creation
+          (
+            existing().toUid == request.auth.uid
+            && incoming().status == 'ACCEPTED'
+            && isValidId(incoming().matchId)
+            && existsAfter(/databases/$(database)/documents/matches/$(incoming().matchId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'matchId', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn()
+        && isValidId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // 4. Live Synchronized Online Matches
+    match /matches/{matchId} {
+      allow get: if isSignedIn()
+        && isValidId(matchId)
+        && (existing().player1Uid == request.auth.uid || existing().player2Uid == request.auth.uid);
+      allow list: if isSignedIn()
+        && request.auth.uid in resource.data.participantUids;
+      allow create: if isSignedIn()
+        && isVerifiedUser()
+        && isValidId(matchId)
+        && isValidOnlineMatch(incoming())
+        && incoming().id == matchId
+        && (incoming().player1Uid == request.auth.uid || incoming().player2Uid == request.auth.uid)
+        && incoming().status == 'ACTIVE'
+        && incoming().winner == 0
+        && incoming().winReason == ''
+        && incoming().moveCount == 0
+        && incoming().rematchMatchId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().player1Uid))
+        && exists(/databases/$(database)/documents/users/$(incoming().player2Uid));
+      allow update: if isSignedIn()
+        && isVerifiedUser()
+        && isValidId(matchId)
+        && isValidOnlineMatch(incoming())
+        && incoming().id == existing().id
+        && incoming().player1Uid == existing().player1Uid
+        && incoming().player1Name == existing().player1Name
+        && incoming().player2Uid == existing().player2Uid
+        && incoming().player2Name == existing().player2Name
+        && incoming().participantUids == existing().participantUids
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Active player makes a turn move
+          (
+            existing().status == 'ACTIVE'
+            && (existing().currentTurn == 1 ? existing().player1Uid : existing().player2Uid) == request.auth.uid
+            && incoming().rematchMatchId == existing().rematchMatchId
+            && incoming().status in ['ACTIVE', 'FINISHED']
+            && (incoming().status == 'ACTIVE' ? incoming().winner == 0 : (incoming().winner in [1, 2] && incoming().phase == 'GAME_OVER'))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'board', 'currentTurn', 'phase', 'p1InHand', 'p2InHand',
+              'selectedNode', 'lastActionNode', 'lastMovedFromNode',
+              'highlightedMillNodes', 'winner', 'winReason', 'moveCount',
+              'p1MillsFormed', 'p2MillsFormed', 'p1Captures', 'p2Captures',
+              'statusMessage', 'history', 'status', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Participant leaves / forfeits an active match
+          (
+            existing().status == 'ACTIVE'
+            && (existing().player1Uid == request.auth.uid || existing().player2Uid == request.auth.uid)
+            && incoming().status == 'ABANDONED'
+            && incoming().phase == 'GAME_OVER'
+            && incoming().winReason == 'OPPONENT_LEFT'
+            && incoming().winner == (request.auth.uid == existing().player1Uid ? 2 : 1)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'phase', 'winner', 'winReason', 'statusMessage', 'updatedAt'])
+          )
+          ||
+          // Action 3: Link one-time rematch after match finishes
+          (
+            existing().status in ['FINISHED', 'ABANDONED']
+            && existing().rematchMatchId == ''
+            && (existing().player1Uid == request.auth.uid || existing().player2Uid == request.auth.uid)
+            && isValidId(incoming().rematchMatchId)
+            && existsAfter(/databases/$(database)/documents/matches/$(incoming().rematchMatchId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['rematchMatchId', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+  }
+}

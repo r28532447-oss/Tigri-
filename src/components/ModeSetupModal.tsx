@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Play, Users, X } from 'lucide-react';
+import { Bot, Play, Users, Wifi, X } from 'lucide-react';
 import { AIDifficulty, GameMode } from '../types/game';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -70,7 +70,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
               Choose How to Play
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-[#94A3B8]">
-              Play solo against the Computer or with a friend on this device.
+              Play vs Computer, pass &amp; play locally, or invite a friend online.
             </p>
           </div>
           {canClose && (
@@ -168,6 +168,47 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
               </p>
             </div>
           </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectMode('ONLINE_FRIENDS')}
+            className={`w-full text-left rounded-2xl border p-3.5 sm:p-4 transition-all flex items-center gap-3.5 min-h-[68px] ${
+              selectedMode === 'ONLINE_FRIENDS'
+                ? 'border-cyan-400/80 bg-cyan-400/12 shadow-[0_0_0_1px_rgba(34,211,238,0.25)]'
+                : 'border-white/10 bg-[#091020]/70 hover:bg-white/5'
+            }`}
+          >
+            <div
+              className={`w-11 h-11 rounded-xl shrink-0 flex items-center justify-center border ${
+                selectedMode === 'ONLINE_FRIENDS'
+                  ? 'bg-cyan-400 text-[#07101F] border-cyan-300'
+                  : 'bg-white/5 text-[#CBD5E1] border-white/10'
+              }`}
+            >
+              <Wifi className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display font-bold text-base text-[#F1F5F9]">
+                  Play with Your Friends Online
+                </span>
+                <span
+                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    selectedMode === 'ONLINE_FRIENDS'
+                      ? 'border-cyan-400'
+                      : 'border-white/30'
+                  }`}
+                >
+                  {selectedMode === 'ONLINE_FRIENDS' && (
+                    <span className="w-2 h-2 rounded-full bg-cyan-400" />
+                  )}
+                </span>
+              </div>
+              <p className="text-xs text-[#94A3B8] mt-0.5">
+                Send a request by contact number &amp; play live from anywhere.
+              </p>
+            </div>
+          </button>
         </div>
 
         {/* Computer Difficulty Selector */}
@@ -209,8 +250,17 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
             onClick={onStartGame}
             className="w-full min-h-[48px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm sm:text-base hover:bg-cyan-300 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
           >
-            <Play className="w-4 h-4 fill-current" />
-            <span>Start Match</span>
+            {selectedMode === 'ONLINE_FRIENDS' ? (
+              <>
+                <Wifi className="w-4 h-4" />
+                <span>Open Friends Lobby</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 fill-current" />
+                <span>Start Match</span>
+              </>
+            )}
           </button>
 
           <PWAInstallButton variant="card" />
