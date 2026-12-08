@@ -98,6 +98,7 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [victoryDismissed, setVictoryDismissed] = useState(false);
+  const [swUpdateReady, setSwUpdateReady] = useState(false);
 
   // Firebase Auth & Online Friends state
   const [authReady, setAuthReady] = useState(false);
@@ -141,6 +142,14 @@ export default function App() {
       setShowSplash(false);
     }, 2000);
     return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const handleSwUpdate = () => setSwUpdateReady(true);
+    window.addEventListener('rajantigri-sw-update', handleSwUpdate);
+    return () => {
+      window.removeEventListener('rajantigri-sw-update', handleSwUpdate);
+    };
   }, []);
 
   useEffect(() => {
@@ -800,6 +809,24 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {/* New App Update Banner for Already-Installed PWAs */}
+      {swUpdateReady && !showSplash && (
+        <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2.5">
+          <div className="rounded-2xl border border-emerald-400/50 bg-[#0E1629]/95 px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm font-semibold text-emerald-200 truncate">
+              Naya update available hai — latest features ke liye update karein.
+            </div>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[36px] px-3.5 rounded-xl bg-emerald-400 text-[#051812] font-bold text-xs hover:bg-emerald-300 whitespace-nowrap shrink-0"
+            >
+              Update Now
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Incoming Online Game Request Banner */}
       {showFloatingInviteBanner && (

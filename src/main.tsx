@@ -11,9 +11,11 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || refreshing) return;
-    if (Date.now() - bootTime <= 20000) {
+    if (Date.now() - bootTime <= 15000) {
       refreshing = true;
       window.location.reload();
+    } else {
+      window.dispatchEvent(new Event('rajantigri-sw-update'));
     }
   });
 
@@ -29,9 +31,13 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
         }
       });
 
+      window.addEventListener('online', () => {
+        void registration.update();
+      });
+
       window.setInterval(() => {
         void registration.update();
-      }, 60 * 60 * 1000);
+      }, 30 * 60 * 1000);
     },
   });
 }
