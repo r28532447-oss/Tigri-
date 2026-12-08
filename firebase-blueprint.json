@@ -2,35 +2,23 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private user account profile storing the user's contact number and display name.",
+      "description": "Private user account record owned strictly by the signed-in player.",
       "type": "object",
       "properties": {
         "uid": {
           "type": "string",
-          "description": "Firebase Auth UID of the user",
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "displayName": {
           "type": "string",
-          "description": "Player display name shown to friends",
           "minLength": 1,
           "maxLength": 40
         },
-        "phoneNumber": {
+        "photoUrl": {
           "type": "string",
-          "description": "Normalized contact number (digits only)",
-          "minLength": 7,
-          "maxLength": 15,
-          "pattern": "^[0-9]+$"
-        },
-        "phoneHash": {
-          "type": "string",
-          "description": "SHA-256 hex digest of canonical contact number",
-          "minLength": 64,
-          "maxLength": 64,
-          "pattern": "^[a-f0-9]{64}$"
+          "maxLength": 512
         },
         "createdAt": {
           "type": "string",
@@ -41,11 +29,11 @@
           "format": "date-time"
         }
       },
-      "required": ["uid", "displayName", "phoneNumber", "phoneHash", "createdAt", "updatedAt"]
+      "required": ["uid", "displayName", "photoUrl", "createdAt", "updatedAt"]
     },
-    "PhoneDirectoryEntry": {
-      "title": "PhoneDirectoryEntry",
-      "description": "Privacy-safe lookup index keyed by SHA-256 phone hash containing no raw PII.",
+    "PublicPlayer": {
+      "title": "PublicPlayer",
+      "description": "Non-PII player card visible to signed-in players in the Play with Your Friends Online lobby.",
       "type": "object",
       "properties": {
         "uid": {
@@ -59,16 +47,26 @@
           "minLength": 1,
           "maxLength": 40
         },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "online": {
+          "type": "boolean"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
       },
-      "required": ["uid", "displayName", "updatedAt"]
+      "required": ["uid", "displayName", "photoUrl", "isPublic", "online", "updatedAt"]
     },
     "MatchRequest": {
       "title": "MatchRequest",
-      "description": "Friend match invite sent by contact number and accepted/declined by recipient.",
+      "description": "1-tap online match request sent to a player and accepted/declined in real time.",
       "type": "object",
       "properties": {
         "id": {
@@ -152,12 +150,10 @@
           "maxLength": 40
         },
         "participantUids": {
-          "type": "array",
-          "description": "Strictly 2 participant UIDs [player1Uid, player2Uid]"
+          "type": "array"
         },
         "board": {
-          "type": "array",
-          "description": "24 cells encoded as 0 (empty), 1 (Player 1), 2 (Player 2)"
+          "type": "array"
         },
         "currentTurn": {
           "type": "number"
@@ -182,8 +178,7 @@
           "type": "number"
         },
         "highlightedMillNodes": {
-          "type": "array",
-          "description": "Flat list of highlighted mill node indices"
+          "type": "array"
         },
         "winner": {
           "type": "number"
@@ -212,8 +207,7 @@
           "maxLength": 200
         },
         "history": {
-          "type": "array",
-          "description": "Up to 30 recent move records"
+          "type": "array"
         },
         "status": {
           "type": "string",
@@ -262,24 +256,61 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "VoiceSessionState": {
+      "title": "VoiceSessionState",
+      "description": "WebRTC offer/answer and mic state for live voice chat during an online match.",
+      "type": "object",
+      "properties": {
+        "offerBy": { "type": "string", "maxLength": 128 },
+        "offerSdp": { "type": "string", "maxLength": 16000 },
+        "answerBy": { "type": "string", "maxLength": 128 },
+        "answerSdp": { "type": "string", "maxLength": 16000 },
+        "p1MicOn": { "type": "boolean" },
+        "p2MicOn": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["offerBy", "offerSdp", "answerBy", "answerSdp", "p1MicOn", "p2MicOn", "updatedAt"]
+    },
+    "VoiceIceCandidate": {
+      "title": "VoiceIceCandidate",
+      "description": "WebRTC ICE candidate exchanged between the two match participants.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidate": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sdpMid": { "type": "string", "maxLength": 64 },
+        "sdpMLineIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fromUid", "candidate", "sdpMid", "sdpMLineIndex", "createdAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user profile containing contact number (strictly owner-only read/write)."
+      "description": "Private user account profile (owner-only read/write)."
     },
-    "/phoneDirectory/{phoneHash}": {
-      "schema": { "$ref": "#/entities/PhoneDirectoryEntry" },
-      "description": "Privacy-safe lookup document keyed by SHA-256 hash of contact number; no list allowed."
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PublicPlayer" },
+      "description": "Non-PII player directory for 1-tap friend discovery and match requests."
     },
     "/matchRequests/{requestId}": {
       "schema": { "$ref": "#/entities/MatchRequest" },
-      "description": "Online game requests sent by contact number and accepted/declined in real time."
+      "description": "Online friend match requests sent and accepted/declined in real time."
     },
     "/matches/{matchId}": {
       "schema": { "$ref": "#/entities/OnlineMatch" },
       "description": "Live synchronized Nine Men's Morris game room between two remote friends."
+    },
+    "/matches/{matchId}/voice/{docId}": {
+      "schema": { "$ref": "#/entities/VoiceSessionState" },
+      "description": "WebRTC voice signaling state scoped to a match's participants."
+    },
+    "/matches/{matchId}/ice/{candidateId}": {
+      "schema": { "$ref": "#/entities/VoiceIceCandidate" },
+      "description": "WebRTC ICE candidates exchanged by match participants."
     }
   }
 }

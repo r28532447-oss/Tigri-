@@ -1,21 +1,22 @@
-# Security Specification: RajanTigri Online Multiplayer
+# Security Specification: RajanTigri Online Friends & Voice Chat
 
 ## 1. Data Invariants
-- `users/{userId}` holds PII (`phoneNumber`) and is strictly restricted to `request.auth.uid == userId` (`allow list: if false`).
-- `phoneDirectory/{phoneHash}` uses a 64-char SHA-256 hex digest ID and stores only `{ uid, displayName, updatedAt }` with `allow list: if false` so users can look up a known contact number via `get` without scraping or leaking raw phone numbers.
-- `matchRequests/{requestId}` can only be read (`get`/`list`) by `fromUid` or `toUid`, created only by verified `fromUid` (`toUid != fromUid`, target `users/{toUid}` exists), and transitioned from `PENDING` to `ACCEPTED` (only atomically with `existsAfter` on `matches/{matchId}`), `DECLINED` (by `toUid`), or `CANCELLED` (by `fromUid`).
-- `matches/{matchId}` is restricted strictly to `player1Uid` and `player2Uid`. Moves are only permitted while `status == 'ACTIVE'` and only by the UID whose turn it currently is (`currentTurn == 1 ? player1Uid : player2Uid`). Outcome fields lock once `status != 'ACTIVE'`, except linking a one-time `rematchMatchId` with `existsAfter`.
+- `users/{userId}` holds private account info and is strictly owner-only (`request.auth.uid == userId`, `allow list: if false`).
+- `players/{userId}` holds ONLY non-PII display info (`uid`, `displayName`, `photoUrl`, `isPublic`, `online`, `updatedAt`) with `allow list: if isSignedIn() && resource.data.isPublic == true`.
+- `matchRequests/{requestId}` can only be read by `fromUid` or `toUid`, created only by verified `fromUid` (`toUid != fromUid`, target `players/{toUid}` exists), and accepted atomically with `existsAfter` on `matches/{matchId}`.
+- `matches/{matchId}` enforces turn authority (`(currentTurn == 1 ? player1Uid : player2Uid) == request.auth.uid`), strict `affectedKeys().hasOnly(...)`, and terminal state locking.
+- `/matches/{matchId}/voice/{docId}` and `/matches/{matchId}/ice/{candidateId}` enforce the Master Gate (`get(/databases/$(database)/documents/matches/$(matchId)).data.participantUids`) so ONLY the two players inside that active match can exchange WebRTC audio signaling.
 
 ## 2. Adversarial Test Cases (Dirty Dozen)
-1. **Unauthenticated read/write**: Any read or write to `users`, `phoneDirectory`, `matchRequests`, or `matches` without `request.auth != null` -> `PERMISSION_DENIED`.
-2. **PII Cross-User Read**: User B calling `get` on `users/userA` or `list` on `users` -> `PERMISSION_DENIED`.
-3. **Directory Scraping**: Any user calling `list` on `phoneDirectory` -> `PERMISSION_DENIED`.
-4. **Directory Hijacking**: User A creating `phoneDirectory/{hash}` with `uid: "userB"` -> `PERMISSION_DENIED`.
-5. **Sender Identity Spoofing**: User A creating `matchRequests/{id}` with `fromUid: "userB"` -> `PERMISSION_DENIED`.
-6. **Self-Invite Abuse**: User A creating `matchRequests/{id}` with `toUid == fromUid` -> `PERMISSION_DENIED`.
-7. **Orphan Request**: Creating `matchRequests/{id}` for a nonexistent `toUid` -> `PERMISSION_DENIED`.
-8. **Unauthorized Request Acceptance**: Sender (`fromUid`) trying to change `PENDING` request status to `ACCEPTED` -> `PERMISSION_DENIED`.
-9. **Phantom Match Acceptance**: Recipient updating request to `ACCEPTED` without atomically creating `matches/{matchId}` -> `PERMISSION_DENIED`.
-10. **Out-of-Turn Board Tampering**: Player 2 updating `board` while `currentTurn == 1` -> `PERMISSION_DENIED`.
-11. **Shadow Field Injection**: Updating `matches/{id}` with an undocumented field `isAdmin: true` -> `PERMISSION_DENIED`.
-12. **Terminal State Mutation**: Modifying `winner` or `board` after `status == 'FINISHED'` -> `PERMISSION_DENIED`.
+1. Unauthenticated read/write on any collection -> `PERMISSION_DENIED`.
+2. Cross-user `get` or `list` on `users` -> `PERMISSION_DENIED`.
+3. Spoofed `players/{userId}` write for another `uid` -> `PERMISSION_DENIED`.
+4. `matchRequests` creation with spoofed `fromUid` or `toUid == fromUid` -> `PERMISSION_DENIED`.
+5. Accepting `matchRequests` without atomic `matches/{matchId}` creation -> `PERMISSION_DENIED`.
+6. Non-participant reading or writing `matches/{matchId}` -> `PERMISSION_DENIED`.
+7. Out-of-turn move on `matches/{matchId}` -> `PERMISSION_DENIED`.
+8. Shadow field injection on `matches/{matchId}` -> `PERMISSION_DENIED`.
+9. Modifying `winner`/`board` after `status == 'FINISHED'` -> `PERMISSION_DENIED`.
+10. Third-party eavesdropping/reading `/matches/{matchId}/voice/state` -> `PERMISSION_DENIED`.
+11. Spoofing `fromUid` in `/matches/{matchId}/ice/{candidateId}` -> `PERMISSION_DENIED`.
+12. Exceeding 16KB SDP or 2KB ICE candidate string limits -> `PERMISSION_DENIED`.

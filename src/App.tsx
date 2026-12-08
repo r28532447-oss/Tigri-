@@ -14,6 +14,7 @@ import { Board } from './components/Board';
 import { EntryChoiceModal } from './components/EntryChoiceModal';
 import { ModeSetupModal } from './components/ModeSetupModal';
 import { OnlineFriendsModal } from './components/OnlineFriendsModal';
+import { OnlineVoiceBar } from './components/OnlineVoiceBar';
 import { PlayerHud } from './components/PlayerHud';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RulesModal } from './components/RulesModal';
@@ -32,10 +33,12 @@ import {
   isThreePieceCompletedLineState,
 } from './engine/morris';
 import { auth, googleProvider } from './firebase';
+import { useOnlineVoice } from './hooks/useOnlineVoice';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
   MatchRequest,
   OnlineMatchDoc,
+  PublicPlayer,
   UserProfile,
   acceptFriendInvite,
   applyOnlineMove,
@@ -43,15 +46,19 @@ import {
   createOnlineRematch,
   declineFriendInvite,
   dismissFriendRequest,
-  fetchMyProfile,
+  ensureUserAndPlayerProfile,
+  fetchPublicPlayer,
+  isValidFirebaseId,
   leaveOnlineMatch,
   onlineMatchToGameState,
-  saveMyProfile,
-  sendFriendInviteByPhone,
+  sendFriendInvite,
+  setPlayerOnlineStatus,
   subscribeActiveMatches,
   subscribeIncomingRequests,
   subscribeOnlineMatch,
   subscribeOutgoingRequests,
+  subscribePublicPlayers,
+  updateMyDisplayName,
 } from './services/onlineFriends';
 import { AIDifficulty, GameMode, GamePhase, GameState } from './types/game';
 import { trackEvent } from './utils/analytics';
@@ -72,10 +79,20 @@ export default function App() {
   const [draftMode, setDraftMode] = useState<GameMode>('VS_COMPUTER');
   const [draftDifficulty, setDraftDifficulty] =
     useState<AIDifficulty>('MEDIUM');
+  const [invitedFriendUid] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const raw = new URLSearchParams(window.location.search).get('friend');
+    return raw && isValidFirebaseId(raw) ? raw : null;
+  });
+
   const { isInstalled } = usePWAInstall();
   const [showSplash, setShowSplash] = useState(true);
-  const [entryChoiceOpen, setEntryChoiceOpen] = useState(() => !isInstalled);
-  const [setupOpen, setSetupOpen] = useState(() => isInstalled);
+  const [entryChoiceOpen, setEntryChoiceOpen] = useState(
+    () => !isInstalled && !invitedFriendUid
+  );
+  const [setupOpen, setSetupOpen] = useState(
+    () => isInstalled && !invitedFriendUid
+  );
   const [hasStartedOnce, setHasStartedOnce] = useState(false);
 
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -87,10 +104,15 @@ export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [publicPlayers, setPublicPlayers] = useState<PublicPlayer[]>([]);
+  const [highlightedFriend, setHighlightedFriend] =
+    useState<PublicPlayer | null>(null);
   const [incomingRequests, setIncomingRequests] = useState<MatchRequest[]>([]);
   const [outgoingRequests, setOutgoingRequests] = useState<MatchRequest[]>([]);
   const [activeMatches, setActiveMatches] = useState<OnlineMatchDoc[]>([]);
-  const [onlineFriendsOpen, setOnlineFriendsOpen] = useState(false);
+  const [onlineFriendsOpen, setOnlineFriendsOpen] = useState(() =>
+    Boolean(invitedFriendUid)
+  );
 
   const [activeOnlineMatchId, setActiveOnlineMatchId] = useState<string | null>(
     null
@@ -128,7 +150,7 @@ export default function App() {
     }
   }, [isInstalled, entryChoiceOpen]);
 
-  // Auth Readiness Gate
+  // Auth Readiness Gate & 1-Tap Auto-Registration
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setAuthUser(user);
@@ -137,6 +159,8 @@ export default function App() {
       if (!user) {
         setUserProfile(null);
         setProfileLoading(false);
+        setPublicPlayers([]);
+        setHighlightedFriend(null);
         setIncomingRequests([]);
         setOutgoingRequests([]);
         setActiveMatches([]);
@@ -147,17 +171,22 @@ export default function App() {
 
       setProfileLoading(true);
       try {
-        const profile = await fetchMyProfile(user.uid);
+        const profile = await ensureUserAndPlayerProfile(user);
         setUserProfile(profile);
+
+        if (invitedFriendUid && invitedFriendUid !== user.uid) {
+          const friendDoc = await fetchPublicPlayer(invitedFriendUid);
+          setHighlightedFriend(friendDoc);
+        }
       } catch (err) {
-        console.error('Failed to fetch user profile:', err);
+        console.error('Failed to ensure user profile:', err);
       } finally {
         setProfileLoading(false);
       }
     });
 
     return unsubscribe;
-  }, []);
+  }, [invitedFriendUid]);
 
   const enterOnlineMatch = useCallback((matchId: string) => {
     soundEngine.unlock();
@@ -180,11 +209,12 @@ export default function App() {
     });
   }, []);
 
-  // Subscribe to incoming/outgoing requests & active matches only when authenticated
+  // Subscribe to players lobby, incoming/outgoing requests & active matches when authenticated
   useEffect(() => {
     if (!authReady || !authUser) return;
     const uid = authUser.uid;
 
+    const unsubPlayers = subscribePublicPlayers(uid, setPublicPlayers);
     const unsubIncoming = subscribeIncomingRequests(uid, setIncomingRequests);
     const unsubOutgoing = subscribeOutgoingRequests(uid, (reqs) => {
       setOutgoingRequests(reqs);
@@ -204,10 +234,23 @@ export default function App() {
     });
     const unsubActive = subscribeActiveMatches(uid, setActiveMatches);
 
+    const handleVisibility = () => {
+      void setPlayerOnlineStatus(uid, !document.hidden);
+    };
+    const handleBeforeUnload = () => {
+      void setPlayerOnlineStatus(uid, false);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
     return () => {
+      unsubPlayers();
       unsubIncoming();
       unsubOutgoing();
       unsubActive();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [authReady, authUser, enterOnlineMatch]);
 
@@ -303,6 +346,20 @@ export default function App() {
     if (activeOnlineMatch.player2Uid === authUser.uid) return 2;
     return null;
   }, [isOnlineMatchActive, activeOnlineMatch, authUser]);
+
+  const onlineFriendName = useMemo(() => {
+    if (!isOnlineMatchActive || !activeOnlineMatch || !localOnlinePlayer) {
+      return 'Friend';
+    }
+    return localOnlinePlayer === 1
+      ? activeOnlineMatch.player2Name
+      : activeOnlineMatch.player1Name;
+  }, [isOnlineMatchActive, activeOnlineMatch, localOnlinePlayer]);
+
+  const onlineVoice = useOnlineVoice(
+    isOnlineMatchActive ? activeOnlineMatch : null,
+    authUser?.uid ?? null
+  );
 
   const isComputerTurn =
     !showSplash &&
@@ -779,6 +836,14 @@ export default function App() {
 
       {/* Main Playable Arena */}
       <main className="flex-1 w-full max-w-5xl mx-auto px-3 py-2.5 sm:px-6 sm:py-6 flex flex-col justify-center">
+        {isOnlineMatchActive && (
+          <audio
+            ref={onlineVoice.remoteAudioRef}
+            autoPlay
+            playsInline
+            className="hidden"
+          />
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,540px)_minmax(300px,360px)] gap-2.5 sm:gap-5 lg:gap-8 items-center lg:items-start justify-center">
           {/* Mobile Top HUD (Player 2 / Computer / Remote P2) */}
           <div className="lg:hidden">
@@ -829,6 +894,13 @@ export default function App() {
               captures={displayState.captures[1]}
               isWinner={displayState.winner === 1}
             />
+
+            {isOnlineMatchActive && (
+              <OnlineVoiceBar
+                friendName={onlineFriendName}
+                voice={onlineVoice}
+              />
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -893,6 +965,13 @@ export default function App() {
                 {turnGuidance}
               </p>
             </div>
+
+            {isOnlineMatchActive && (
+              <OnlineVoiceBar
+                friendName={onlineFriendName}
+                voice={onlineVoice}
+              />
+            )}
 
             <PlayerHud
               player={1}
@@ -1030,29 +1109,31 @@ export default function App() {
         authUser={authUser}
         profileLoading={profileLoading}
         userProfile={userProfile}
+        publicPlayers={publicPlayers}
+        highlightedFriend={highlightedFriend}
         incomingRequests={incomingRequests}
         outgoingRequests={outgoingRequests}
         activeMatches={activeMatches}
         onSignInWithGoogle={handleSignInWithGoogle}
-        onSignOut={() => signOut(auth)}
-        onSaveProfile={async (name, phone) => {
+        onSignOut={async () => {
+          if (authUser) {
+            await setPlayerOnlineStatus(authUser.uid, false);
+          }
+          await signOut(auth);
+        }}
+        onUpdateName={async (name) => {
           if (!authUser) return;
-          const saved = await saveMyProfile(
+          const updated = await updateMyDisplayName(
             authUser.uid,
             name,
-            phone,
-            userProfile
+            userProfile?.photoUrl || authUser.photoURL || ''
           );
-          setUserProfile(saved);
+          setUserProfile(updated);
         }}
-        onSendInvite={async (friendPhone) => {
-          if (!userProfile) return 'NOT_REGISTERED';
-          const result = await sendFriendInviteByPhone(userProfile, friendPhone);
-          if (result.status === 'SENT') {
-            pendingOutgoingIdsRef.current.add(result.request.id);
-            return 'SENT';
-          }
-          return 'NOT_REGISTERED';
+        onSendInvite={async (target) => {
+          if (!userProfile) return;
+          const req = await sendFriendInvite(userProfile, target);
+          pendingOutgoingIdsRef.current.add(req.id);
         }}
         onAcceptInvite={async (req) => {
           const matchId = await acceptFriendInvite(req);

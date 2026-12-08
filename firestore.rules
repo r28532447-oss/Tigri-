@@ -32,28 +32,27 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function isValidPhoneHash(hash) {
-      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
-    }
-
     // Entity Validation Blueprints
     function isValidUserProfile(data) {
-      return data.keys().hasAll(['uid', 'displayName', 'phoneNumber', 'phoneHash', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'phoneNumber', 'phoneHash', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['uid', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
-        && data.phoneNumber is string && data.phoneNumber.size() >= 7 && data.phoneNumber.size() <= 15 && data.phoneNumber.matches('^[0-9]+$')
-        && isValidPhoneHash(data.phoneHash)
+        && data.photoUrl is string && data.photoUrl.size() <= 512
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidPhoneDirectoryEntry(data) {
-      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'updatedAt'])
+    function isValidPublicPlayer(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoUrl', 'isPublic', 'online', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'isPublic', 'online', 'updatedAt'])
         && isValidId(data.uid)
+        && data.uid == request.auth.uid
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.photoUrl is string && data.photoUrl.size() <= 512
+        && data.isPublic == true
+        && data.online is bool
         && data.updatedAt is timestamp;
     }
 
@@ -130,12 +129,36 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidVoiceSession(data) {
+      return data.keys().hasAll(['offerBy', 'offerSdp', 'answerBy', 'answerSdp', 'p1MicOn', 'p2MicOn', 'updatedAt'])
+        && data.keys().hasOnly(['offerBy', 'offerSdp', 'answerBy', 'answerSdp', 'p1MicOn', 'p2MicOn', 'updatedAt'])
+        && data.offerBy is string && data.offerBy.size() <= 128
+        && data.offerSdp is string && data.offerSdp.size() <= 16000
+        && data.answerBy is string && data.answerBy.size() <= 128
+        && data.answerSdp is string && data.answerSdp.size() <= 16000
+        && data.p1MicOn is bool
+        && data.p2MicOn is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIceCandidate(data) {
+      return data.keys().hasAll(['id', 'fromUid', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'])
+        && data.keys().hasOnly(['id', 'fromUid', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.fromUid)
+        && data.fromUid == request.auth.uid
+        && data.candidate is string && data.candidate.size() >= 1 && data.candidate.size() <= 2000
+        && data.sdpMid is string && data.sdpMid.size() <= 64
+        && data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 20
+        && data.createdAt is timestamp;
+    }
+
     // Startup connection check document
     match /test/connection {
       allow get: if true;
     }
 
-    // 1. Private User Profiles (strictly owner-only for PII isolation)
+    // 1. Private User Profiles (strictly owner-only)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
@@ -152,35 +175,30 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneNumber', 'phoneHash', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']);
       allow delete: if isValidId(userId) && isOwner(userId);
     }
 
-    // 2. Privacy-Safe Contact Number Lookup Directory (keyed by SHA-256 phone hash, no raw PII, no list)
-    match /phoneDirectory/{phoneHash} {
-      allow get: if isSignedIn() && isValidPhoneHash(phoneHash);
-      allow list: if false;
-      allow create: if isSignedIn()
+    // 2. Non-PII Player Directory (1-tap friend discovery without phone numbers)
+    match /players/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
         && isVerifiedUser()
-        && isValidPhoneHash(phoneHash)
-        && isValidPhoneDirectoryEntry(incoming())
-        && incoming().uid == request.auth.uid
+        && isValidPublicPlayer(incoming())
         && incoming().updatedAt == request.time;
-      allow update: if isSignedIn()
+      allow update: if isValidId(userId)
+        && isOwner(userId)
         && isVerifiedUser()
-        && isValidPhoneHash(phoneHash)
-        && isValidPhoneDirectoryEntry(incoming())
-        && existing().uid == request.auth.uid
+        && isValidPublicPlayer(incoming())
         && incoming().uid == existing().uid
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
-      allow delete: if isSignedIn()
-        && isVerifiedUser()
-        && isValidPhoneHash(phoneHash)
-        && existing().uid == request.auth.uid;
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'online', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
     }
 
-    // 3. Online Friend Match Requests (sent by contact number)
+    // 3. Online Friend Match Requests
     match /matchRequests/{requestId} {
       allow get: if isSignedIn()
         && isValidId(requestId)
@@ -197,7 +215,7 @@ service cloud.firestore {
         && incoming().matchId == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/users/$(incoming().toUid));
+        && exists(/databases/$(database)/documents/players/$(incoming().toUid));
       allow update: if isSignedIn()
         && isVerifiedUser()
         && isValidId(requestId)
@@ -211,7 +229,6 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Sender cancels pending request
           (
             existing().fromUid == request.auth.uid
             && incoming().status == 'CANCELLED'
@@ -219,7 +236,6 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
           ||
-          // Action 2: Recipient declines pending request
           (
             existing().toUid == request.auth.uid
             && incoming().status == 'DECLINED'
@@ -227,7 +243,6 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
           ||
-          // Action 3: Recipient accepts pending request atomically with new match creation
           (
             existing().toUid == request.auth.uid
             && incoming().status == 'ACCEPTED'
@@ -241,7 +256,7 @@ service cloud.firestore {
         && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
     }
 
-    // 4. Live Synchronized Online Matches
+    // 4. Live Synchronized Online Matches & Master-Gated Voice Chat Subcollections
     match /matches/{matchId} {
       allow get: if isSignedIn()
         && isValidId(matchId)
@@ -261,8 +276,8 @@ service cloud.firestore {
         && incoming().rematchMatchId == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/users/$(incoming().player1Uid))
-        && exists(/databases/$(database)/documents/users/$(incoming().player2Uid));
+        && exists(/databases/$(database)/documents/players/$(incoming().player1Uid))
+        && exists(/databases/$(database)/documents/players/$(incoming().player2Uid));
       allow update: if isSignedIn()
         && isVerifiedUser()
         && isValidId(matchId)
@@ -276,7 +291,6 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Active player makes a turn move
           (
             existing().status == 'ACTIVE'
             && (existing().currentTurn == 1 ? existing().player1Uid : existing().player2Uid) == request.auth.uid
@@ -292,7 +306,6 @@ service cloud.firestore {
             ])
           )
           ||
-          // Action 2: Participant leaves / forfeits an active match
           (
             existing().status == 'ACTIVE'
             && (existing().player1Uid == request.auth.uid || existing().player2Uid == request.auth.uid)
@@ -303,7 +316,6 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'phase', 'winner', 'winReason', 'statusMessage', 'updatedAt'])
           )
           ||
-          // Action 3: Link one-time rematch after match finishes
           (
             existing().status in ['FINISHED', 'ABANDONED']
             && existing().rematchMatchId == ''
@@ -314,6 +326,43 @@ service cloud.firestore {
           )
         );
       allow delete: if false;
+
+      // Master-Gated Voice Session Signaling (strictly restricted to match participants)
+      match /voice/{docId} {
+        allow get: if isSignedIn()
+          && isValidId(matchId)
+          && docId == 'state'
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantUids;
+        allow list: if false;
+        allow create, update: if isSignedIn()
+          && isVerifiedUser()
+          && isValidId(matchId)
+          && docId == 'state'
+          && isValidVoiceSession(incoming())
+          && incoming().updatedAt == request.time
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantUids;
+        allow delete: if false;
+      }
+
+      // Master-Gated WebRTC ICE Candidates
+      match /ice/{candidateId} {
+        allow get: if false;
+        allow list: if isSignedIn()
+          && isValidId(matchId)
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantUids;
+        allow create: if isSignedIn()
+          && isVerifiedUser()
+          && isValidId(matchId)
+          && isValidId(candidateId)
+          && isValidIceCandidate(incoming())
+          && incoming().id == candidateId
+          && incoming().createdAt == request.time
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantUids;
+        allow delete: if isSignedIn()
+          && isValidId(matchId)
+          && isValidId(candidateId)
+          && existing().fromUid == request.auth.uid;
+      }
     }
   }
 }

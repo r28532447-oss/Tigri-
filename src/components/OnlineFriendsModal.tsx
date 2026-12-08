@@ -1,21 +1,34 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   Check,
+  Contact,
   Edit3,
   LogOut,
-  Phone,
+  Mic,
+  Search,
   Send,
   Share2,
   UserPlus,
+  Users,
   Wifi,
   X,
 } from 'lucide-react';
 import {
   MatchRequest,
   OnlineMatchDoc,
+  PublicPlayer,
   UserProfile,
 } from '../services/onlineFriends';
+
+interface ContactsManagerNavigator extends Navigator {
+  contacts?: {
+    select: (
+      properties: Array<'name' | 'tel' | 'email'>,
+      options?: { multiple?: boolean }
+    ) => Promise<Array<{ name?: string[] }>>;
+  };
+}
 
 interface OnlineFriendsModalProps {
   open: boolean;
@@ -23,15 +36,15 @@ interface OnlineFriendsModalProps {
   authUser: User | null;
   profileLoading: boolean;
   userProfile: UserProfile | null;
+  publicPlayers: PublicPlayer[];
+  highlightedFriend: PublicPlayer | null;
   incomingRequests: MatchRequest[];
   outgoingRequests: MatchRequest[];
   activeMatches: OnlineMatchDoc[];
   onSignInWithGoogle: () => Promise<void>;
   onSignOut: () => Promise<void>;
-  onSaveProfile: (name: string, phone: string) => Promise<void>;
-  onSendInvite: (
-    friendPhone: string
-  ) => Promise<'SENT' | 'NOT_REGISTERED'>;
+  onUpdateName: (name: string) => Promise<void>;
+  onSendInvite: (target: PublicPlayer) => Promise<void>;
   onAcceptInvite: (req: MatchRequest) => Promise<void>;
   onDeclineInvite: (requestId: string) => Promise<void>;
   onCancelInvite: (requestId: string) => Promise<void>;
@@ -46,12 +59,14 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
   authUser,
   profileLoading,
   userProfile,
+  publicPlayers,
+  highlightedFriend,
   incomingRequests,
   outgoingRequests,
   activeMatches,
   onSignInWithGoogle,
   onSignOut,
-  onSaveProfile,
+  onUpdateName,
   onSendInvite,
   onAcceptInvite,
   onDeclineInvite,
@@ -60,30 +75,40 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
   onJoinMatch,
   onClose,
 }) => {
-  const [editingProfile, setEditingProfile] = useState(false);
+  const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState('');
-  const [phoneInput, setPhoneInput] = useState('');
-  const [friendPhoneInput, setFriendPhoneInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pickedContactName, setPickedContactName] = useState<string | null>(
+    null
+  );
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
-  const [notRegisteredPhone, setNotRegisteredPhone] = useState<string | null>(
-    null
-  );
+
+  const supportsContactPicker =
+    typeof navigator !== 'undefined' &&
+    'contacts' in navigator &&
+    typeof (navigator as ContactsManagerNavigator).contacts?.select ===
+      'function';
+
+  // Merge highlighted friend (from ?friend=uid invite link) with lobby list
+  const mergedPlayers = useMemo(() => {
+    const map = new Map<string, PublicPlayer>();
+    if (highlightedFriend && highlightedFriend.uid !== authUser?.uid) {
+      map.set(highlightedFriend.uid, highlightedFriend);
+    }
+    for (const p of publicPlayers) {
+      if (p.uid !== authUser?.uid) {
+        map.set(p.uid, p);
+      }
+    }
+    const list = Array.from(map.values());
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((p) => p.displayName.toLowerCase().includes(q));
+  }, [highlightedFriend, publicPlayers, authUser, searchQuery]);
 
   if (!open) return null;
-
-  const showProfileForm = !userProfile || editingProfile;
-
-  const openEditProfile = () => {
-    setNameInput(
-      userProfile?.displayName || authUser?.displayName || 'Player'
-    );
-    setPhoneInput(userProfile?.phoneNumber || '');
-    setErrorMsg(null);
-    setInfoMsg(null);
-    setEditingProfile(true);
-  };
 
   const handleGoogleSignIn = async () => {
     setErrorMsg(null);
@@ -100,64 +125,94 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
     }
   };
 
-  const handleProfileSubmit = async (e: React.FormEvent) => {
+  const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
-    const chosenName =
-      nameInput.trim() || authUser?.displayName || 'RajanTigri Player';
-    setBusyAction('profile');
+    const trimmed = nameInput.trim();
+    if (!trimmed) {
+      setErrorMsg('Please enter your name.');
+      return;
+    }
+    setBusyAction('name');
     try {
-      await onSaveProfile(chosenName, phoneInput);
-      setEditingProfile(false);
-      setInfoMsg('Profile saved! Ab aap dost ka contact number daal sakte hain.');
+      await onUpdateName(trimmed);
+      setEditingName(false);
+      setInfoMsg('Your display name has been updated.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not save profile.');
+      setErrorMsg(err instanceof Error ? err.message : 'Could not update name.');
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleInviteSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePickContact = async () => {
     setErrorMsg(null);
     setInfoMsg(null);
-    setNotRegisteredPhone(null);
-    setBusyAction('invite');
     try {
-      const result = await onSendInvite(friendPhoneInput);
-      if (result === 'SENT') {
-        setFriendPhoneInput('');
-        setInfoMsg(
-          'Game request bhej di gayi! Jaise hi dost accept karega, game shuru ho jayega.'
-        );
-      } else {
-        setNotRegisteredPhone(friendPhoneInput.trim());
+      const nav = navigator as ContactsManagerNavigator;
+      const picked = await nav.contacts?.select(['name'], { multiple: false });
+      const chosen = picked?.[0]?.name?.[0]?.trim();
+      if (chosen) {
+        setPickedContactName(chosen);
+        setSearchQuery(chosen);
       }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to send invite.');
-    } finally {
-      setBusyAction(null);
+    } catch {
+      // User dismissed picker or browser blocked access
     }
   };
 
-  const handleShareLink = async () => {
-    const shareUrl = 'https://tigri-loyc.vercel.app';
-    const shareText = `RajanTigri online game me mere saath khelne ke liye link kholo, "Play with Your Friends Online" chuno aur apna contact number save karke meri request accept karo: ${shareUrl}`;
+  const handleShareLink = async (friendNameHint?: string) => {
+    const baseUrl = 'https://tigri-loyc.vercel.app';
+    const shareUrl = authUser
+      ? `${baseUrl}/?friend=${encodeURIComponent(authUser.uid)}`
+      : baseUrl;
+    const myName = userProfile?.displayName || 'Your friend';
+    const shareText = friendNameHint
+      ? `Hi ${friendNameHint}, RajanTigri par mere saath live game khelne aur baat karne ke liye yeh link kholo: ${shareUrl}`
+      : `${myName} ne aapko RajanTigri online khelne ke liye invite kiya hai! Link khol kar Google se Login karein aur request accept karein: ${shareUrl}`;
+
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'Play RajanTigri with Me Online',
+          title: 'Play RajanTigri Live with Me',
           text: shareText,
           url: shareUrl,
         });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareText);
-        setInfoMsg('Invite link copy ho gaya! WhatsApp par dost ko bhej dein.');
+        setInfoMsg(
+          'Invite link copy ho gaya! WhatsApp par dost ko bhej dein.'
+        );
       }
     } catch {
       // User cancelled share sheet
     }
+  };
+
+  const handleSendPlayerRequest = async (player: PublicPlayer) => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setBusyAction(`invite_${player.uid}`);
+    try {
+      await onSendInvite(player);
+      setInfoMsg(
+        `${player.displayName} ko request bhej di gayi! Accept karte hi game shuru ho jayega.`
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to send request.'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const findOutgoingForPlayer = (uid: string): MatchRequest | undefined => {
+    return outgoingRequests.find(
+      (r) =>
+        r.toUid === uid && (r.status === 'PENDING' || r.status === 'ACCEPTED')
+    );
   };
 
   return (
@@ -182,7 +237,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
               <Wifi className="w-3.5 h-3.5" />
-              <span>Remote Multiplayer</span>
+              <span>1-Tap Friends &amp; Live Voice</span>
             </div>
             <h2
               id="online-friends-title"
@@ -191,7 +246,8 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
               Play with Your Friends Online
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-[#94A3B8]">
-              Contact number se request bhejein aur door baithe live saath khelein.
+              App par maujood doston ko seedhe dekhein, 1-tap request bhejein aur
+              khelte waqt mic par live baat karein.
             </p>
           </div>
           <button
@@ -219,17 +275,20 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
         {/* Loading State */}
         {(!authReady || (authUser && profileLoading)) && (
           <div className="mt-6 py-8 text-center text-sm text-[#94A3B8]">
-            Loading your online profile...
+            Connecting to Friends Lobby...
           </div>
         )}
 
-        {/* Step 1: Google Sign-In */}
+        {/* Step 1: 1-Tap Google Sign-In (Zero Phone Number Needed) */}
         {authReady && !authUser && (
           <div className="mt-5 rounded-2xl border border-white/10 bg-[#091020]/75 p-4 space-y-3">
-            <p className="text-sm text-[#CBD5E1] leading-relaxed">
-              Doston ko request bhejne aur live khelne ke liye pehle Google se
-              sign in karein.
-            </p>
+            <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
+              <Mic className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+              <span>
+                1-tap Google login ke baad aapko turant baaki friends dikh
+                jayenge — koi phone number daalne ki zaroorat nahi hai.
+              </span>
+            </div>
             <button
               type="button"
               disabled={busyAction === 'signin'}
@@ -246,114 +305,137 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
           </div>
         )}
 
-        {/* Step 2: Register / Edit Name & Contact Number */}
-        {authReady && authUser && !profileLoading && showProfileForm && (
-          <form
-            onSubmit={handleProfileSubmit}
-            className="mt-5 rounded-2xl border border-white/10 bg-[#091020]/75 p-4 space-y-3.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-bold text-[#F1F5F9]">
-                {userProfile
-                  ? 'Update Your Contact Number'
-                  : 'Apna Naam aur Contact Number Dalein'}
-              </div>
-              {editingProfile && userProfile && (
-                <button
-                  type="button"
-                  onClick={() => setEditingProfile(false)}
-                  className="text-xs text-[#94A3B8] hover:text-white"
-                >
-                  Cancel
-                </button>
+        {/* Step 2: Direct Friends Online Lobby */}
+        {authReady && authUser && !profileLoading && userProfile && (
+          <div className="mt-4 space-y-4">
+            {/* Compact Signed-In Card */}
+            <div className="rounded-2xl border border-white/10 bg-[#091020]/75 px-3.5 py-3">
+              {!editingName ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {userProfile.photoUrl ? (
+                      <img
+                        src={userProfile.photoUrl}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-9 h-9 rounded-full object-cover border border-cyan-400/40 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-cyan-400/20 border border-cyan-400/40 flex items-center justify-center text-sm font-bold text-cyan-200 shrink-0">
+                        {userProfile.displayName.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#F1F5F9] truncate">
+                        {userProfile.displayName}
+                      </div>
+                      <div className="text-[11px] text-emerald-300 flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
+                        <span>Online in lobby</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNameInput(userProfile.displayName);
+                        setEditingName(true);
+                      }}
+                      className="min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-[#CBD5E1] hover:text-white hover:bg-white/10 flex items-center gap-1"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Name</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onSignOut()}
+                      className="min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-[#94A3B8] hover:text-white hover:bg-white/10 flex items-center gap-1"
+                      aria-label="Sign out"
+                      title="Sign out"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSaveName} className="flex gap-2">
+                  <input
+                    type="text"
+                    maxLength={40}
+                    required
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    placeholder="Enter display name"
+                    className="flex-1 min-w-0 min-h-[40px] rounded-xl bg-[#0E1629] border border-white/15 px-3 text-sm text-[#F1F5F9] focus:outline-none focus:border-cyan-400"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busyAction === 'name'}
+                    className="min-h-[40px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 whitespace-nowrap"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingName(false)}
+                    className="min-h-[40px] px-2.5 rounded-xl bg-white/5 text-xs text-[#CBD5E1] hover:bg-white/10"
+                  >
+                    Cancel
+                  </button>
+                </form>
               )}
             </div>
 
-            <div>
-              <label
-                htmlFor="online-player-name"
-                className="block text-xs font-medium text-[#CBD5E1] mb-1"
-              >
-                Your Name
-              </label>
-              <input
-                id="online-player-name"
-                type="text"
-                maxLength={40}
-                required
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-                placeholder={authUser.displayName || 'Enter your name'}
-                className="w-full min-h-[44px] rounded-xl bg-[#0E1629] border border-white/15 px-3.5 text-sm text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-cyan-400"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="online-player-phone"
-                className="block text-xs font-medium text-[#CBD5E1] mb-1"
-              >
-                Your Contact Number
-              </label>
-              <input
-                id="online-player-phone"
-                type="tel"
-                inputMode="tel"
-                maxLength={15}
-                required
-                value={phoneInput}
-                onChange={(e) => setPhoneInput(e.target.value)}
-                placeholder="e.g. 9876543210"
-                className="w-full min-h-[44px] rounded-xl bg-[#0E1629] border border-white/15 px-3.5 text-sm font-mono-num text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-cyan-400"
-              />
-              <p className="mt-1 text-[11px] text-[#94A3B8]">
-                Is number par aapke dost aapko game request bhej sakenge.
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={busyAction === 'profile'}
-              className="w-full min-h-[46px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300 disabled:opacity-60 transition-colors"
-            >
-              {busyAction === 'profile' ? 'Saving...' : 'Save & Continue'}
-            </button>
-          </form>
-        )}
-
-        {/* Step 3: Friends Online Lobby */}
-        {authReady && authUser && !profileLoading && userProfile && !editingProfile && (
-          <div className="mt-4 space-y-4">
-            {/* My Registered Number Summary */}
-            <div className="rounded-2xl border border-white/10 bg-[#091020]/75 px-3.5 py-3 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-[#F1F5F9] truncate">
-                  {userProfile.displayName}
+            {/* Highlighted Friend from Invite Link (?friend=uid) */}
+            {highlightedFriend && highlightedFriend.uid !== authUser.uid && (
+              <div className="rounded-2xl border border-cyan-400/60 bg-cyan-400/12 p-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
+                    Invited Friend
+                  </div>
+                  <div className="text-sm font-bold text-[#F1F5F9] truncate">
+                    {highlightedFriend.displayName}
+                  </div>
                 </div>
-                <div className="text-xs text-[#94A3B8] font-mono-num flex items-center gap-1 mt-0.5">
-                  <Phone className="w-3 h-3 text-cyan-300 shrink-0" />
-                  <span>{userProfile.phoneNumber}</span>
-                </div>
+                {(() => {
+                  const sent = findOutgoingForPlayer(highlightedFriend.uid);
+                  if (sent?.status === 'ACCEPTED' && sent.matchId) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => onJoinMatch(sent.matchId)}
+                        className="min-h-[40px] px-3.5 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 whitespace-nowrap shrink-0"
+                      >
+                        Play Now
+                      </button>
+                    );
+                  }
+                  if (sent?.status === 'PENDING') {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => void onCancelInvite(sent.id)}
+                        className="min-h-[40px] px-3 rounded-xl bg-white/10 text-xs font-semibold text-[#CBD5E1] hover:bg-white/15 whitespace-nowrap shrink-0"
+                      >
+                        Sent · Cancel
+                      </button>
+                    );
+                  }
+                  return (
+                    <button
+                      type="button"
+                      disabled={busyAction === `invite_${highlightedFriend.uid}`}
+                      onClick={() => void handleSendPlayerRequest(highlightedFriend)}
+                      className="min-h-[40px] px-3.5 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Send Request</span>
+                    </button>
+                  );
+                })()}
               </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={openEditProfile}
-                  className="min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-[#CBD5E1] hover:text-white hover:bg-white/10 flex items-center gap-1"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onSignOut()}
-                  className="min-h-[38px] px-2.5 rounded-lg text-xs font-medium text-[#94A3B8] hover:text-white hover:bg-white/10 flex items-center gap-1"
-                  aria-label="Sign out"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+            )}
 
             {/* Active Matches Ready to Rejoin */}
             {activeMatches.length > 0 && (
@@ -376,7 +458,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                           Match vs {opponentName}
                         </div>
                         <div className="text-xs text-cyan-200/80">
-                          Tap Resume to continue live board
+                          Tap Resume to play &amp; talk on mic
                         </div>
                       </div>
                       <button
@@ -456,105 +538,191 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
               </div>
             )}
 
-            {/* Send Invite by Contact Number */}
-            <form
-              onSubmit={handleInviteSubmit}
-              className="rounded-2xl border border-white/10 bg-[#091020]/75 p-4 space-y-3"
-            >
-              <div className="text-sm font-bold text-[#F1F5F9]">
-                Dost ko Contact Number se Request Bhejein
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="tel"
-                  inputMode="tel"
-                  maxLength={15}
-                  required
-                  value={friendPhoneInput}
-                  onChange={(e) => setFriendPhoneInput(e.target.value)}
-                  placeholder="Friend's contact number"
-                  className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-[#0E1629] border border-white/15 px-3 text-sm font-mono-num text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-cyan-400"
-                />
-                <button
-                  type="submit"
-                  disabled={busyAction === 'invite'}
-                  className="min-h-[44px] px-4 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs sm:text-sm hover:bg-cyan-300 disabled:opacity-60 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{busyAction === 'invite' ? 'Sending...' : 'Send'}</span>
-                </button>
-              </div>
-
-              {notRegisteredPhone && (
-                <div className="rounded-xl border border-amber-400/35 bg-amber-400/10 p-3 space-y-2">
-                  <p className="text-xs text-amber-100 leading-relaxed">
-                    <strong>{notRegisteredPhone}</strong> abhi RajanTigri par
-                    registered nahi hai. Dost ko link bhejein aur unhe{' '}
-                    <strong>Play with Your Friends Online</strong> me apna
-                    number save karne ko bolein.
-                  </p>
+            {/* Players Directory + Optional Contacts Name Search + Invite Link */}
+            <div className="rounded-2xl border border-white/10 bg-[#091020]/75 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm font-bold text-[#F1F5F9] flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-cyan-300" />
+                  <span>Friends on RajanTigri</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {supportsContactPicker && (
+                    <button
+                      type="button"
+                      onClick={() => void handlePickContact()}
+                      className="min-h-[34px] px-2.5 rounded-lg bg-white/10 text-[#F1F5F9] text-xs font-medium hover:bg-white/15 flex items-center gap-1"
+                      title="Pick a friend's name from Contacts"
+                    >
+                      <Contact className="w-3.5 h-3.5 text-cyan-300" />
+                      <span>Contacts</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => void handleShareLink()}
-                    className="w-full min-h-[40px] rounded-xl bg-white/10 text-[#F1F5F9] font-semibold text-xs hover:bg-white/15 flex items-center justify-center gap-1.5"
+                    className="min-h-[34px] px-2.5 rounded-lg bg-cyan-400/15 border border-cyan-400/35 text-cyan-200 text-xs font-semibold hover:bg-cyan-400/25 flex items-center gap-1"
                   >
-                    <Share2 className="w-3.5 h-3.5 text-cyan-300" />
-                    <span>Share RajanTigri Link with Friend</span>
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Invite Link</span>
                   </button>
                 </div>
-              )}
-            </form>
+              </div>
 
-            {/* Outgoing Sent Requests */}
-            {outgoingRequests.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-                  Sent Requests
-                </div>
-                {outgoingRequests.map((req) => (
-                  <div
-                    key={req.id}
-                    className="rounded-2xl border border-white/10 bg-[#091020]/60 px-3.5 py-2.5 flex items-center justify-between gap-2"
+              {/* Quick Name Filter */}
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPickedContactName(null);
+                  }}
+                  placeholder="Friend ka naam search karein..."
+                  className="w-full min-h-[42px] rounded-xl bg-[#0E1629] border border-white/15 pl-9 pr-8 text-sm text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-cyan-400"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setPickedContactName(null);
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#94A3B8] hover:text-white"
+                    aria-label="Clear search"
                   >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F1F5F9] truncate">
-                        {req.toName}
-                      </div>
-                      <div className="text-xs text-[#94A3B8]">
-                        {req.status === 'PENDING'
-                          ? 'Waiting for friend to accept...'
-                          : req.status === 'ACCEPTED'
-                            ? 'Accepted! Match ready.'
-                            : 'Request declined.'}
-                      </div>
-                    </div>
-                    {req.status === 'PENDING' ? (
-                      <button
-                        type="button"
-                        onClick={() => void onCancelInvite(req.id)}
-                        className="min-h-[36px] px-2.5 rounded-lg bg-white/5 text-xs text-[#CBD5E1] hover:bg-white/10 whitespace-nowrap shrink-0"
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {mergedPlayers.length === 0 ? (
+                <div className="rounded-xl border border-white/10 bg-[#0E1629]/80 p-3.5 text-center space-y-2.5">
+                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                    {pickedContactName
+                      ? `${pickedContactName} abhi RajanTigri par nahi dikhe. Unhe WhatsApp par 1-tap link bhejein — login karte hi woh yahin dikh jayenge!`
+                      : searchQuery
+                        ? 'Is naam ka koi dost abhi nahi mila. Dost ko app ka link bhejein!'
+                        : 'Abhi koi aur dost lobby me nahi hai. Dost ko link bhejein — jaise hi woh Google se login karega, yahin dikh jayega!'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleShareLink(pickedContactName || undefined)
+                    }
+                    className="w-full min-h-[42px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 flex items-center justify-center gap-1.5"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Share 1-Tap Invite Link</span>
+                  </button>
+                </div>
+              ) : (
+                <ul className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
+                  {mergedPlayers.map((player) => {
+                    const outgoing = findOutgoingForPlayer(player.uid);
+                    return (
+                      <li
+                        key={player.uid}
+                        className="rounded-xl border border-white/10 bg-[#0E1629]/85 px-3 py-2.5 flex items-center justify-between gap-2.5"
                       >
-                        Cancel
-                      </button>
-                    ) : req.status === 'ACCEPTED' && req.matchId ? (
-                      <button
-                        type="button"
-                        onClick={() => onJoinMatch(req.matchId)}
-                        className="min-h-[36px] px-3 rounded-lg bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 whitespace-nowrap shrink-0"
-                      >
-                        Play Now
-                      </button>
-                    ) : (
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {player.photoUrl ? (
+                            <img
+                              src={player.photoUrl}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              className="w-9 h-9 rounded-full object-cover border border-white/15 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold text-[#F1F5F9] shrink-0">
+                              {player.displayName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-[#F1F5F9] truncate">
+                              {player.displayName}
+                            </div>
+                            <div className="text-[11px] flex items-center gap-1.5">
+                              <span
+                                className={`w-2 h-2 rounded-full inline-block ${
+                                  player.online
+                                    ? 'bg-emerald-400'
+                                    : 'bg-slate-500'
+                                }`}
+                              />
+                              <span
+                                className={
+                                  player.online
+                                    ? 'text-emerald-300'
+                                    : 'text-[#94A3B8]'
+                                }
+                              >
+                                {player.online ? 'Online' : 'Recently active'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {outgoing?.status === 'ACCEPTED' && outgoing.matchId ? (
+                          <button
+                            type="button"
+                            onClick={() => onJoinMatch(outgoing.matchId)}
+                            className="min-h-[38px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 whitespace-nowrap shrink-0"
+                          >
+                            Play Now
+                          </button>
+                        ) : outgoing?.status === 'PENDING' ? (
+                          <button
+                            type="button"
+                            onClick={() => void onCancelInvite(outgoing.id)}
+                            className="min-h-[38px] px-3 rounded-xl bg-white/10 text-[#CBD5E1] text-xs font-medium hover:bg-white/15 whitespace-nowrap shrink-0"
+                          >
+                            Sent · Cancel
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyAction === `invite_${player.uid}`}
+                            onClick={() => void handleSendPlayerRequest(player)}
+                            className="min-h-[38px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 disabled:opacity-60 flex items-center gap-1 whitespace-nowrap shrink-0"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>
+                              {busyAction === `invite_${player.uid}`
+                                ? 'Sending...'
+                                : 'Request'}
+                            </span>
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            {/* Declined / Accepted History Notifications */}
+            {outgoingRequests.some((r) => r.status === 'DECLINED') && (
+              <div className="space-y-1.5">
+                {outgoingRequests
+                  .filter((r) => r.status === 'DECLINED')
+                  .map((req) => (
+                    <div
+                      key={req.id}
+                      className="rounded-xl border border-white/10 bg-[#091020]/60 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="text-[#94A3B8] truncate">
+                        {req.toName} declined your request.
+                      </span>
                       <button
                         type="button"
                         onClick={() => void onDismissRequest(req.id)}
-                        className="min-h-[36px] px-2.5 rounded-lg bg-white/5 text-xs text-[#CBD5E1] hover:bg-white/10 whitespace-nowrap shrink-0"
+                        className="px-2 py-1 rounded-lg bg-white/5 text-[#CBD5E1] hover:bg-white/10 shrink-0"
                       >
                         Clear
                       </button>
-                    )}
-                  </div>
-                ))}
+                    </div>
+                  ))}
               </div>
             )}
           </div>

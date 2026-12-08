@@ -1,17 +1,19 @@
+import { User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
   doc,
   getDoc,
+  limit,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
-  limit,
-  Timestamp,
 } from 'firebase/firestore';
 import { applyNodeClick, createInitialState } from '../engine/morris';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -28,9 +30,17 @@ import {
 export interface UserProfile {
   uid: string;
   displayName: string;
-  phoneNumber: string;
-  phoneHash: string;
+  photoUrl: string;
   createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PublicPlayer {
+  uid: string;
+  displayName: string;
+  photoUrl: string;
+  isPublic: boolean;
+  online: boolean;
   updatedAt?: Timestamp;
 }
 
@@ -81,26 +91,29 @@ export interface OnlineMatchDoc {
   updatedAt?: Timestamp;
 }
 
-export function normalizePhoneNumber(raw: string): string {
-  let digits = raw.replace(/\D/g, '');
-  if (digits.length === 11 && digits.startsWith('0')) {
-    digits = digits.slice(1);
-  } else if (digits.length === 12 && digits.startsWith('91')) {
-    digits = digits.slice(2);
-  }
-  return digits;
+export interface VoiceSessionState {
+  offerBy: string;
+  offerSdp: string;
+  answerBy: string;
+  answerSdp: string;
+  p1MicOn: boolean;
+  p2MicOn: boolean;
+  updatedAt?: Timestamp;
 }
 
-export function isValidNormalizedPhone(phone: string): boolean {
-  return /^[0-9]{7,15}$/.test(phone);
+export interface VoiceIceCandidateDoc {
+  id: string;
+  fromUid: string;
+  candidate: string;
+  sdpMid: string;
+  sdpMLineIndex: number;
+  createdAt?: Timestamp;
 }
 
-export async function hashPhoneNumber(normalizedPhone: string): Promise<string> {
-  const bytes = new TextEncoder().encode(normalizedPhone);
-  const digest = await window.crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+
+export function isValidFirebaseId(id: string): boolean {
+  return VALID_ID_REGEX.test(id);
 }
 
 function generateId(prefix: string): string {
@@ -111,6 +124,11 @@ function generateId(prefix: string): string {
 export function sanitizeName(raw: string): string {
   const trimmed = raw.trim().replace(/\s+/g, ' ');
   return trimmed.slice(0, 40);
+}
+
+export function sanitizePhotoUrl(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return raw.trim().slice(0, 512);
 }
 
 function sanitizeHistoryForFirestore(history: MoveRecord[]): MoveRecord[] {
@@ -217,91 +235,132 @@ function createInitialOnlineMatchFields(
   };
 }
 
-export async function fetchMyProfile(uid: string): Promise<UserProfile | null> {
-  const path = `users/${uid}`;
-  try {
-    const snap = await getDoc(doc(db, 'users', uid));
-    if (!snap.exists()) return null;
-    return snap.data() as UserProfile;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
-  }
-}
-
-export async function saveMyProfile(
-  uid: string,
-  rawName: string,
-  rawPhone: string,
-  existingProfile: UserProfile | null
+/**
+ * Automatically ensures the signed-in Google user has both their private
+ * `users/{uid}` profile and their non-PII `players/{uid}` card in the lobby.
+ * No phone number is ever requested or stored.
+ */
+export async function ensureUserAndPlayerProfile(
+  user: User
 ): Promise<UserProfile> {
-  const displayName = sanitizeName(rawName);
-  const phoneNumber = normalizePhoneNumber(rawPhone);
+  const uid = user.uid;
+  const userRef = doc(db, 'users', uid);
+  const playerRef = doc(db, 'players', uid);
 
-  if (!displayName) {
-    throw new Error('Please enter your name.');
-  }
-  if (!isValidNormalizedPhone(phoneNumber)) {
-    throw new Error('Please enter a valid 7 to 15 digit contact number.');
-  }
-
-  const phoneHash = await hashPhoneNumber(phoneNumber);
-  const dirPath = `phoneDirectory/${phoneHash}`;
-
-  let dirSnap;
+  let userSnap;
+  let playerSnap;
   try {
-    dirSnap = await getDoc(doc(db, 'phoneDirectory', phoneHash));
+    [userSnap, playerSnap] = await Promise.all([
+      getDoc(userRef),
+      getDoc(playerRef),
+    ]);
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, dirPath);
+    handleFirestoreError(error, OperationType.GET, `users/${uid}`);
   }
 
-  if (dirSnap.exists() && dirSnap.data().uid !== uid) {
-    throw new Error(
-      'Yeh contact number kisi aur account se pehle se juda hua hai.'
-    );
-  }
+  const fallbackName =
+    sanitizeName(user.displayName || user.email?.split('@')[0] || '') ||
+    'RajanTigri Player';
+  const existingData = userSnap.exists()
+    ? (userSnap.data() as Partial<UserProfile>)
+    : null;
+
+  const displayName =
+    sanitizeName(existingData?.displayName || '') || fallbackName;
+  const photoUrl =
+    sanitizePhotoUrl(user.photoURL) || sanitizePhotoUrl(existingData?.photoUrl);
 
   const batch = writeBatch(db);
-  const userRef = doc(db, 'users', uid);
-  const dirRef = doc(db, 'phoneDirectory', phoneHash);
 
-  if (existingProfile) {
-    batch.update(userRef, {
-      displayName,
-      phoneNumber,
-      phoneHash,
-      updatedAt: serverTimestamp(),
-    });
-  } else {
+  if (!userSnap.exists()) {
     batch.set(userRef, {
       uid,
       displayName,
-      phoneNumber,
-      phoneHash,
+      photoUrl,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-  }
-
-  if (
-    existingProfile &&
-    existingProfile.phoneHash &&
-    existingProfile.phoneHash !== phoneHash
+  } else if (
+    existingData?.displayName !== displayName ||
+    existingData?.photoUrl !== photoUrl ||
+    !('photoUrl' in existingData)
   ) {
-    batch.delete(doc(db, 'phoneDirectory', existingProfile.phoneHash));
+    // Handles legacy docs cleanly while preserving createdAt
+    if (existingData?.createdAt) {
+      batch.set(userRef, {
+        uid,
+        displayName,
+        photoUrl,
+        createdAt: existingData.createdAt,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(userRef, {
+        uid,
+        displayName,
+        photoUrl,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
   }
 
-  if (dirSnap.exists()) {
-    batch.update(dirRef, {
+  if (!playerSnap.exists()) {
+    batch.set(playerRef, {
+      uid,
       displayName,
+      photoUrl,
+      isPublic: true,
+      online: true,
       updatedAt: serverTimestamp(),
     });
   } else {
-    batch.set(dirRef, {
-      uid,
+    batch.update(playerRef, {
       displayName,
+      photoUrl,
+      online: true,
       updatedAt: serverTimestamp(),
     });
   }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `players/${uid}`);
+  }
+
+  return {
+    uid,
+    displayName,
+    photoUrl,
+  };
+}
+
+export async function updateMyDisplayName(
+  uid: string,
+  rawName: string,
+  photoUrl: string
+): Promise<UserProfile> {
+  const displayName = sanitizeName(rawName);
+  if (!displayName) {
+    throw new Error('Please enter a valid name.');
+  }
+
+  const cleanPhoto = sanitizePhotoUrl(photoUrl);
+  const batch = writeBatch(db);
+
+  batch.update(doc(db, 'users', uid), {
+    displayName,
+    photoUrl: cleanPhoto,
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.update(doc(db, 'players', uid), {
+    displayName,
+    photoUrl: cleanPhoto,
+    online: true,
+    updatedAt: serverTimestamp(),
+  });
 
   try {
     await batch.commit();
@@ -312,53 +371,96 @@ export async function saveMyProfile(
   return {
     uid,
     displayName,
-    phoneNumber,
-    phoneHash,
+    photoUrl: cleanPhoto,
   };
 }
 
-export type SendInviteResult =
-  | { status: 'SENT'; request: MatchRequest }
-  | { status: 'NOT_REGISTERED'; normalizedPhone: string };
-
-export async function sendFriendInviteByPhone(
-  myProfile: UserProfile,
-  friendRawPhone: string
-): Promise<SendInviteResult> {
-  const normalizedPhone = normalizePhoneNumber(friendRawPhone);
-  if (!isValidNormalizedPhone(normalizedPhone)) {
-    throw new Error('Please enter a valid 7 to 15 digit contact number.');
-  }
-  if (normalizedPhone === myProfile.phoneNumber) {
-    throw new Error('Aap apna khud ka number nahi daal sakte — dost ka number dalein.');
-  }
-
-  const hash = await hashPhoneNumber(normalizedPhone);
-  const dirPath = `phoneDirectory/${hash}`;
-
-  let dirSnap;
+export async function setPlayerOnlineStatus(
+  uid: string,
+  online: boolean
+): Promise<void> {
+  if (!isValidFirebaseId(uid)) return;
+  const path = `players/${uid}`;
   try {
-    dirSnap = await getDoc(doc(db, 'phoneDirectory', hash));
+    await updateDoc(doc(db, 'players', uid), {
+      online,
+      updatedAt: serverTimestamp(),
+    });
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, dirPath);
+    // Non-fatal if player doc doesn't exist yet or user just signed out
+    if (
+      error instanceof Error &&
+      error.message.toLowerCase().includes('not-found')
+    ) {
+      return;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
 
-  if (!dirSnap.exists()) {
-    return { status: 'NOT_REGISTERED', normalizedPhone };
+export async function fetchPublicPlayer(
+  uid: string
+): Promise<PublicPlayer | null> {
+  if (!isValidFirebaseId(uid)) return null;
+  const path = `players/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'players', uid));
+    if (!snap.exists()) return null;
+    return snap.data() as PublicPlayer;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
   }
+}
 
-  const target = dirSnap.data() as { uid: string; displayName: string };
-  if (target.uid === myProfile.uid) {
-    throw new Error('Aap apna khud ka number nahi daal sakte — dost ka number dalein.');
+export function subscribePublicPlayers(
+  myUid: string,
+  onChange: (players: PublicPlayer[]) => void
+): () => void {
+  const path = 'players';
+  const q = query(
+    collection(db, path),
+    where('isPublic', '==', true),
+    limit(40)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs
+        .map((d) => d.data() as PublicPlayer)
+        .filter((p) => p.uid !== myUid);
+
+      items.sort((a, b) => {
+        if (a.online !== b.online) return a.online ? -1 : 1;
+        const ta = a.updatedAt?.toMillis?.() ?? 0;
+        const tb = b.updatedAt?.toMillis?.() ?? 0;
+        return tb - ta;
+      });
+
+      onChange(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function sendFriendInvite(
+  myProfile: UserProfile,
+  targetPlayer: PublicPlayer
+): Promise<MatchRequest> {
+  if (targetPlayer.uid === myProfile.uid) {
+    throw new Error('Aap apne aap ko request nahi bhej sakte.');
   }
 
   const requestId = generateId('req');
+  const toName = sanitizeName(targetPlayer.displayName) || 'Friend';
   const reqPayload = {
     id: requestId,
     fromUid: myProfile.uid,
-    fromName: myProfile.displayName,
-    toUid: target.uid,
-    toName: sanitizeName(target.displayName) || 'Friend',
+    fromName: sanitizeName(myProfile.displayName) || 'Friend',
+    toUid: targetPlayer.uid,
+    toName,
     status: 'PENDING' as RequestStatus,
     matchId: '',
     createdAt: serverTimestamp(),
@@ -376,16 +478,13 @@ export async function sendFriendInviteByPhone(
   }
 
   return {
-    status: 'SENT',
-    request: {
-      id: requestId,
-      fromUid: myProfile.uid,
-      fromName: myProfile.displayName,
-      toUid: target.uid,
-      toName: reqPayload.toName,
-      status: 'PENDING',
-      matchId: '',
-    },
+    id: requestId,
+    fromUid: reqPayload.fromUid,
+    fromName: reqPayload.fromName,
+    toUid: reqPayload.toUid,
+    toName: reqPayload.toName,
+    status: 'PENDING',
+    matchId: '',
   };
 }
 
@@ -449,6 +548,15 @@ export async function cancelFriendInvite(requestId: string): Promise<void> {
   }
 }
 
+export async function dismissFriendRequest(requestId: string): Promise<void> {
+  const path = `matchRequests/${requestId}`;
+  try {
+    await deleteDoc(doc(db, 'matchRequests', requestId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export function subscribeIncomingRequests(
   uid: string,
   onChange: (requests: MatchRequest[]) => void
@@ -497,6 +605,35 @@ export function subscribeOutgoingRequests(
       items.sort((a, b) => {
         const ta = a.createdAt?.toMillis?.() ?? 0;
         const tb = b.createdAt?.toMillis?.() ?? 0;
+        return tb - ta;
+      });
+      onChange(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeActiveMatches(
+  uid: string,
+  onChange: (matches: OnlineMatchDoc[]) => void
+): () => void {
+  const path = 'matches';
+  const q = query(
+    collection(db, path),
+    where('participantUids', 'array-contains', uid),
+    where('status', '==', 'ACTIVE'),
+    limit(5)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => d.data() as OnlineMatchDoc);
+      items.sort((a, b) => {
+        const ta = a.updatedAt?.toMillis?.() ?? 0;
+        const tb = b.updatedAt?.toMillis?.() ?? 0;
         return tb - ta;
       });
       onChange(items);
@@ -694,41 +831,118 @@ export async function createOnlineRematch(
   return newMatchId;
 }
 
-export async function dismissFriendRequest(requestId: string): Promise<void> {
-  const path = `matchRequests/${requestId}`;
+// ---------- Live In-Game WebRTC Voice Chat Signaling ----------
+
+export function subscribeVoiceState(
+  matchId: string,
+  onChange: (state: VoiceSessionState | null) => void
+): () => void {
+  const path = `matches/${matchId}/voice/state`;
+  return onSnapshot(
+    doc(db, 'matches', matchId, 'voice', 'state'),
+    (snap) => {
+      if (!snap.exists()) {
+        onChange(null);
+        return;
+      }
+      onChange(snap.data() as VoiceSessionState);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+  );
+}
+
+export async function upsertVoiceState(
+  matchId: string,
+  patch: Partial<Omit<VoiceSessionState, 'updatedAt'>>
+): Promise<void> {
+  const path = `matches/${matchId}/voice/state`;
+  const stateRef = doc(db, 'matches', matchId, 'voice', 'state');
+
   try {
-    await deleteDoc(doc(db, 'matchRequests', requestId));
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(stateRef);
+      const current: VoiceSessionState = snap.exists()
+        ? (snap.data() as VoiceSessionState)
+        : {
+            offerBy: '',
+            offerSdp: '',
+            answerBy: '',
+            answerSdp: '',
+            p1MicOn: false,
+            p2MicOn: false,
+          };
+
+      const next = {
+        offerBy: (patch.offerBy ?? current.offerBy ?? '').slice(0, 128),
+        offerSdp: (patch.offerSdp ?? current.offerSdp ?? '').slice(0, 16000),
+        answerBy: (patch.answerBy ?? current.answerBy ?? '').slice(0, 128),
+        answerSdp: (patch.answerSdp ?? current.answerSdp ?? '').slice(0, 16000),
+        p1MicOn: Boolean(patch.p1MicOn ?? current.p1MicOn),
+        p2MicOn: Boolean(patch.p2MicOn ?? current.p2MicOn),
+        updatedAt: serverTimestamp(),
+      };
+
+      tx.set(stateRef, next);
+    });
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 
-export function subscribeActiveMatches(
-  uid: string,
-  onChange: (matches: OnlineMatchDoc[]) => void
+export async function sendIceCandidate(
+  matchId: string,
+  fromUid: string,
+  candidateInit: RTCIceCandidateInit
+): Promise<void> {
+  if (!candidateInit.candidate) return;
+  const candidateId = generateId('ice');
+  const path = `matches/${matchId}/ice/${candidateId}`;
+  const sdpMLineIndex =
+    typeof candidateInit.sdpMLineIndex === 'number' &&
+    candidateInit.sdpMLineIndex >= 0 &&
+    candidateInit.sdpMLineIndex <= 20
+      ? Math.trunc(candidateInit.sdpMLineIndex)
+      : 0;
+
+  try {
+    await setDoc(doc(db, 'matches', matchId, 'ice', candidateId), {
+      id: candidateId,
+      fromUid,
+      candidate: candidateInit.candidate.slice(0, 2000),
+      sdpMid: (candidateInit.sdpMid ?? '').slice(0, 64),
+      sdpMLineIndex,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export function subscribeIceCandidates(
+  matchId: string,
+  myUid: string,
+  onCandidate: (docData: VoiceIceCandidateDoc) => void
 ): () => void {
-  const path = 'matches';
-  const q = query(
-    collection(db, path),
-    where('participantUids', 'array-contains', uid),
-    where('status', '==', 'ACTIVE'),
-    limit(5)
-  );
+  const path = `matches/${matchId}/ice`;
+  const q = query(collection(db, 'matches', matchId, 'ice'), limit(60));
+  const seenIds = new Set<string>();
 
   return onSnapshot(
     q,
     (snapshot) => {
-      const items = snapshot.docs.map((d) => d.data() as OnlineMatchDoc);
-      items.sort((a, b) => {
-        const ta = a.updatedAt?.toMillis?.() ?? 0;
-        const tb = b.updatedAt?.toMillis?.() ?? 0;
-        return tb - ta;
-      });
-      onChange(items);
+      for (const change of snapshot.docChanges()) {
+        if (change.type !== 'added') continue;
+        const data = change.doc.data() as VoiceIceCandidateDoc;
+        if (data.fromUid === myUid) continue;
+        if (seenIds.has(data.id)) continue;
+        seenIds.add(data.id);
+        onCandidate(data);
+      }
     },
     (error) => {
       handleFirestoreError(error, OperationType.LIST, path);
     }
   );
 }
-

@@ -205,7 +205,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-[#94A3B8] mt-0.5">
-                Send a request by contact number &amp; play live from anywhere.
+                Pick a friend online, play live &amp; talk on mic during the match.
               </p>
             </div>
           </button>
