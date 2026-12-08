@@ -280,12 +280,9 @@ export default function App() {
       ? `vs Computer · ${DIFFICULTY_LABELS[difficulty]}`
       : 'Nine Men\u2019s Morris · Pass & Play';
 
-  if (showSplash) {
-    return <SplashScreen />;
-  }
-
   return (
     <div className="relative min-h-dvh flex flex-col text-[#F1F5F9] selection:bg-cyan-400/30">
+      {showSplash && <SplashScreen />}
       {/* Custom Background Image + Contrast Scrim */}
       <div
         className="fixed inset-0 -z-10 overflow-hidden bg-[#0B1120] pointer-events-none"
