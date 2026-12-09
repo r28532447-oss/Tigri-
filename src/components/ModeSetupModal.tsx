@@ -119,8 +119,8 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
               <div className="w-11 h-11 rounded-xl border border-[#EAE1D0]/25 bg-[#1D1D22] text-[#F4EFE6] flex items-center justify-center">
                 <Bot className="w-5 h-5" />
               </div>
-              <div className="font-display text-lg sm:text-xl font-extrabold text-[#F4EFE6]">
-                Com
+              <div className="font-display text-sm sm:text-lg font-extrabold text-[#F4EFE6] leading-snug">
+                Play with Computer
               </div>
             </div>
 
@@ -191,7 +191,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
           <button
             type="button"
             onClick={onOpenOnlineFriends}
-            className={`w-[58%] sm:w-[48%] rounded-2xl futuristic-surface border p-4 sm:p-5 flex flex-col items-center text-center gap-3 transition-all hover:border-[#EAE1D0]/55 active:scale-[0.98] ${
+            className={`w-[68%] sm:w-[52%] rounded-2xl futuristic-surface border p-4 sm:p-5 flex flex-col items-center text-center gap-3 transition-all hover:border-[#EAE1D0]/55 active:scale-[0.98] ${
               selectedMode === 'ONLINE_FRIENDS'
                 ? 'border-[#EAE1D0]/55 shadow-[0_12px_32px_rgba(0,0,0,0.5)]'
                 : 'border-[#EAE1D0]/22'
@@ -200,14 +200,14 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
             <div className="w-11 h-11 rounded-xl border border-[#EAE1D0]/25 bg-[#1D1D22] text-[#F4EFE6] flex items-center justify-center">
               <Wifi className="w-5 h-5" />
             </div>
-            <div className="font-display text-lg sm:text-xl font-extrabold text-[#F4EFE6]">
-              Online
+            <div className="font-display text-sm sm:text-lg font-extrabold text-[#F4EFE6] leading-snug">
+              Play with Your Friends
             </div>
             <div
               className={`w-full min-h-[40px] rounded-xl bg-gradient-to-r font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 ${theme.ctaButtonClass}`}
             >
               <Wifi className="w-3.5 h-3.5" />
-              <span>Play Online</span>
+              <span>Play</span>
             </div>
           </button>
         </div>
