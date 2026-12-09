@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Bot, Play, Settings, Users } from 'lucide-react';
+import { ArrowLeft, Bot, Play, Settings, Users, Wifi } from 'lucide-react';
 import { AIDifficulty, GameMode } from '../types/game';
 import { APP_THEMES, AppThemeId } from '../utils/appearance';
 
@@ -9,10 +9,12 @@ interface ModeSetupModalProps {
   selectedDifficulty: AIDifficulty;
   canClose: boolean;
   themeId?: AppThemeId;
+  incomingRequestCount?: number;
   onSelectMode: (mode: GameMode) => void;
   onSelectDifficulty: (difficulty: AIDifficulty) => void;
   onStartComputerMatch: (difficulty: AIDifficulty) => void;
   onStartTwoPlayerMatch: () => void;
+  onOpenOnlineFriends: () => void;
   onOpenSettings: () => void;
   onClose: () => void;
 }
@@ -32,10 +34,12 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
   selectedDifficulty,
   canClose,
   themeId = 'classic',
+  incomingRequestCount = 0,
   onSelectMode,
   onSelectDifficulty,
   onStartComputerMatch,
   onStartTwoPlayerMatch,
+  onOpenOnlineFriends,
   onOpenSettings,
   onClose,
 }) => {
@@ -103,7 +107,7 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
           Choose How to Play
         </h2>
 
-        {/* Two Separate Side-by-Side Boxes (Play with Computer | Normal) */}
+        {/* Top 2 Separate Side-by-Side Boxes (Play with Computer | Normal) */}
         <div className="w-full grid grid-cols-2 gap-3.5 sm:gap-5">
           {/* Box 1: Play with Computer */}
           <div
@@ -183,6 +187,43 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
             </div>
           </button>
         </div>
+
+        {/* Bottom Box 3: Play with Your Friends Online */}
+        <button
+          type="button"
+          onClick={onOpenOnlineFriends}
+          className={`mt-3.5 sm:mt-5 w-full rounded-2xl futuristic-surface border p-4 sm:p-5 flex items-center justify-between gap-4 text-left transition-all hover:border-[#EAE1D0]/55 active:scale-[0.99] ${
+            selectedMode === 'ONLINE_FRIENDS'
+              ? 'border-[#EAE1D0]/55 shadow-[0_12px_32px_rgba(0,0,0,0.5)]'
+              : 'border-[#EAE1D0]/22'
+          }`}
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl border border-[#EAE1D0]/25 bg-[#1D1D22] text-[#F4EFE6] flex items-center justify-center shrink-0">
+              <Wifi className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-display text-base sm:text-lg font-extrabold text-[#F4EFE6] leading-snug flex items-center gap-2">
+                <span className="truncate">Play with Your Friends Online</span>
+                {incomingRequestCount > 0 && (
+                  <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#F4EFE6] text-[#111114] font-mono-num shrink-0">
+                    {incomingRequestCount}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[#B8B0A2] mt-0.5">
+                Live Online Match · Invite &amp; Play
+              </p>
+            </div>
+          </div>
+
+          <div
+            className={`min-h-[42px] px-4 rounded-xl bg-gradient-to-r font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${theme.ctaButtonClass}`}
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Play</span>
+          </div>
+        </button>
       </div>
     </div>
   );

@@ -279,35 +279,6 @@
         "createdAt",
         "updatedAt"
       ]
-    },
-    "VoiceSessionState": {
-      "title": "VoiceSessionState",
-      "description": "WebRTC offer/answer and mic state for live voice chat during an online match.",
-      "type": "object",
-      "properties": {
-        "offerBy": { "type": "string", "maxLength": 128 },
-        "offerSdp": { "type": "string", "maxLength": 16000 },
-        "answerBy": { "type": "string", "maxLength": 128 },
-        "answerSdp": { "type": "string", "maxLength": 16000 },
-        "p1MicOn": { "type": "boolean" },
-        "p2MicOn": { "type": "boolean" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["offerBy", "offerSdp", "answerBy", "answerSdp", "p1MicOn", "p2MicOn", "updatedAt"]
-    },
-    "VoiceIceCandidate": {
-      "title": "VoiceIceCandidate",
-      "description": "WebRTC ICE candidate exchanged between the two match participants.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "candidate": { "type": "string", "minLength": 1, "maxLength": 2000 },
-        "sdpMid": { "type": "string", "maxLength": 64 },
-        "sdpMLineIndex": { "type": "number" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "fromUid", "candidate", "sdpMid", "sdpMLineIndex", "createdAt"]
     }
   },
   "firestore": {
@@ -330,14 +301,6 @@
     "/matches/{matchId}": {
       "schema": { "$ref": "#/entities/OnlineMatch" },
       "description": "Live synchronized Nine Men's Morris game room between two remote friends."
-    },
-    "/matches/{matchId}/voice/{docId}": {
-      "schema": { "$ref": "#/entities/VoiceSessionState" },
-      "description": "WebRTC voice signaling state scoped to a match's participants."
-    },
-    "/matches/{matchId}/ice/{candidateId}": {
-      "schema": { "$ref": "#/entities/VoiceIceCandidate" },
-      "description": "WebRTC ICE candidates exchanged by match participants."
     }
   }
 }

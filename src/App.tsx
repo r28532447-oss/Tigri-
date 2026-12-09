@@ -1,20 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  User,
+  onAuthStateChanged,
+  signInAnonymously,
+  signInWithPopup,
+  updateProfile,
+} from 'firebase/auth';
+import {
+  Ban,
   BookOpen,
+  Check,
   RotateCcw,
   SlidersHorizontal,
+  Users,
   Volume2,
   VolumeX,
+  Wifi,
+  X,
 } from 'lucide-react';
 import { Board } from './components/Board';
 import { EntryChoiceModal } from './components/EntryChoiceModal';
 import { ModeSetupModal } from './components/ModeSetupModal';
+import { OnlineFriendsModal } from './components/OnlineFriendsModal';
 import { PlayerHud } from './components/PlayerHud';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RulesModal } from './components/RulesModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SplashScreen } from './components/SplashScreen';
 import { VictoryModal } from './components/VictoryModal';
+import { WelcomeNameModal } from './components/WelcomeNameModal';
 import {
   AIMovePair,
   chooseAIMove,
@@ -27,8 +41,36 @@ import {
   createInitialState,
   isThreePieceCompletedLineState,
 } from './engine/morris';
+import { auth, googleProvider } from './firebase';
 import { usePWAInstall } from './hooks/usePWAInstall';
-import { AIDifficulty, GameMode, GameState } from './types/game';
+import {
+  BlockedUser,
+  MatchRequest,
+  MatchRequestStatus,
+  OnlineMatchDoc,
+  PublicPlayer,
+  UserProfile,
+  acceptFriendInvite,
+  applyOnlineMove,
+  blockPlayer,
+  cancelFriendInvite,
+  createOnlineRematch,
+  declineFriendInvite,
+  dismissFriendRequest,
+  ensureUserAndPlayerProfile,
+  leaveOnlineMatch,
+  onlineMatchToGameState,
+  sendFriendInvite,
+  setPlayerOnlineStatus,
+  subscribeActiveMatches,
+  subscribeBlockedPlayers,
+  subscribeIncomingRequests,
+  subscribeOnlineMatch,
+  subscribeOutgoingRequests,
+  subscribePublicPlayers,
+  unblockPlayer,
+} from './services/onlineFriends';
+import { AIDifficulty, GameMode, GamePhase, GameState } from './types/game';
 import { trackEvent } from './utils/analytics';
 import {
   APP_THEMES,
@@ -70,7 +112,62 @@ export default function App() {
   const [victoryDismissed, setVictoryDismissed] = useState(false);
   const [swUpdateReady, setSwUpdateReady] = useState(false);
 
+  const [savedLocalName, setSavedLocalName] = useState<string>(() => {
+    try {
+      return localStorage.getItem('rajantigri_player_name_v2')?.trim() || '';
+    } catch {
+      return '';
+    }
+  });
+  const [hasEnteredNameV2, setHasEnteredNameV2] = useState<boolean>(() => {
+    try {
+      return Boolean(
+        localStorage.getItem('rajantigri_player_name_v2')?.trim()
+      );
+    } catch {
+      return false;
+    }
+  });
+
+  // Firebase Auth & Online Friends state
+  const [authReady, setAuthReady] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [publicPlayers, setPublicPlayers] = useState<PublicPlayer[]>([]);
+  const [incomingRequests, setIncomingRequests] = useState<MatchRequest[]>([]);
+  const [outgoingRequests, setOutgoingRequests] = useState<MatchRequest[]>([]);
+  const [activeMatches, setActiveMatches] = useState<OnlineMatchDoc[]>([]);
+  const [blockedPlayers, setBlockedPlayers] = useState<BlockedUser[]>([]);
+  const [onlineFriendsOpen, setOnlineFriendsOpen] = useState(false);
+
+  const [activeOnlineMatchId, setActiveOnlineMatchId] = useState<string | null>(
+    null
+  );
+  const [activeOnlineMatch, setActiveOnlineMatch] =
+    useState<OnlineMatchDoc | null>(null);
+  const [onlineLocalSelectedNode, setOnlineLocalSelectedNode] = useState<
+    number | null
+  >(null);
+  const [onlineLocalStatusMsg, setOnlineLocalStatusMsg] = useState<
+    string | null
+  >(null);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+
   const pendingAIMoveRef = useRef<AIMovePair | null>(null);
+  const pendingNameRef = useRef<string | undefined>(undefined);
+  const pendingOutgoingIdsRef = useRef<Set<string>>(new Set());
+  const prevOutgoingStatusRef = useRef<Map<string, MatchRequestStatus>>(
+    new Map()
+  );
+  const seenIncomingReqIdsRef = useRef<Set<string>>(new Set());
+  const prevOnlineSyncRef = useRef<{
+    matchId: string;
+    moveCount: number;
+    phase: GamePhase;
+    status: string;
+  } | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -94,21 +191,277 @@ export default function App() {
     }
   }, [isInstalled, entryChoiceOpen]);
 
+  // Auth Readiness Gate & Profile Sync
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+      setProfileError(null);
+
+      if (!user) {
+        setUserProfile(null);
+        setProfileLoading(false);
+        setPublicPlayers([]);
+        setIncomingRequests([]);
+        setOutgoingRequests([]);
+        setActiveMatches([]);
+        setBlockedPlayers([]);
+        seenIncomingReqIdsRef.current.clear();
+        setActiveOnlineMatchId(null);
+        setActiveOnlineMatch(null);
+        return;
+      }
+
+      setProfileLoading(true);
+      const preferred =
+        pendingNameRef.current ||
+        (() => {
+          try {
+            return (
+              localStorage.getItem('rajantigri_player_name_v2')?.trim() ||
+              undefined
+            );
+          } catch {
+            return undefined;
+          }
+        })();
+      pendingNameRef.current = undefined;
+      try {
+        const profile = await ensureUserAndPlayerProfile(user, preferred);
+        setUserProfile(profile);
+      } catch (err) {
+        console.error('Failed to ensure user profile:', err);
+        setProfileError(
+          'Profile load karne me dikkat aayi — apna naam daal kar dobara try karein.'
+        );
+      } finally {
+        setProfileLoading(false);
+      }
+    });
+
+    return unsubscribe;
+  }, []);
+
+  const enterOnlineMatch = useCallback((matchId: string) => {
+    soundEngine.unlock();
+    pendingAIMoveRef.current = null;
+    setMode('ONLINE_FRIENDS');
+    setDraftMode('ONLINE_FRIENDS');
+    setActiveOnlineMatchId(matchId);
+    setOnlineLocalSelectedNode(null);
+    setOnlineLocalStatusMsg(null);
+    setVictoryDismissed(false);
+    setLeaveConfirmOpen(false);
+    setHasStartedOnce(true);
+    setEntryChoiceOpen(false);
+    setSetupOpen(false);
+    setOnlineFriendsOpen(false);
+    soundEngine.play('select');
+    trackEvent('match_started', {
+      mode: 'ONLINE_FRIENDS',
+      difficulty: 'none',
+    });
+  }, []);
+
+  // Subscribe to other players, requests, blocked users & live app open/closed presence
+  useEffect(() => {
+    if (!authReady || !authUser) return;
+    const uid = authUser.uid;
+
+    const unsubPlayers = subscribePublicPlayers(uid, setPublicPlayers);
+    const unsubIncoming = subscribeIncomingRequests(uid, setIncomingRequests);
+    const unsubBlocked = subscribeBlockedPlayers(uid, setBlockedPlayers);
+    const unsubOutgoing = subscribeOutgoingRequests(uid, (reqs) => {
+      setOutgoingRequests(reqs);
+
+      for (const req of reqs) {
+        const prevStatus = prevOutgoingStatusRef.current.get(req.id);
+        prevOutgoingStatusRef.current.set(req.id, req.status);
+
+        if (req.status === 'PENDING') {
+          pendingOutgoingIdsRef.current.add(req.id);
+        } else if (
+          req.status === 'ACCEPTED' &&
+          req.matchId &&
+          (pendingOutgoingIdsRef.current.has(req.id) ||
+            prevStatus === 'PENDING')
+        ) {
+          pendingOutgoingIdsRef.current.delete(req.id);
+          enterOnlineMatch(req.matchId);
+        }
+      }
+    });
+    const unsubActive = subscribeActiveMatches(uid, setActiveMatches);
+
+    const syncOnlineNow = (online: boolean) => {
+      void setPlayerOnlineStatus(uid, online);
+    };
+
+    if (!document.hidden) {
+      syncOnlineNow(true);
+    }
+
+    const heartbeatId = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine !== false) {
+        syncOnlineNow(true);
+      }
+    }, 25_000);
+
+    const handleVisibility = () => {
+      syncOnlineNow(!document.hidden);
+    };
+    const handleFocusOrShow = () => {
+      if (!document.hidden) syncOnlineNow(true);
+    };
+    const handleHideOrClose = () => {
+      syncOnlineNow(false);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocusOrShow);
+    window.addEventListener('pageshow', handleFocusOrShow);
+    window.addEventListener('online', handleFocusOrShow);
+    window.addEventListener('pagehide', handleHideOrClose);
+    window.addEventListener('beforeunload', handleHideOrClose);
+    window.addEventListener('offline', handleHideOrClose);
+
+    return () => {
+      window.clearInterval(heartbeatId);
+      unsubPlayers();
+      unsubIncoming();
+      unsubBlocked();
+      unsubOutgoing();
+      unsubActive();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocusOrShow);
+      window.removeEventListener('pageshow', handleFocusOrShow);
+      window.removeEventListener('online', handleFocusOrShow);
+      window.removeEventListener('pagehide', handleHideOrClose);
+      window.removeEventListener('beforeunload', handleHideOrClose);
+      window.removeEventListener('offline', handleHideOrClose);
+      syncOnlineNow(false);
+    };
+  }, [authReady, authUser, enterOnlineMatch]);
+
+  // Subscribe to active online match document
+  useEffect(() => {
+    if (!authReady || !authUser || !activeOnlineMatchId) {
+      setActiveOnlineMatch(null);
+      return;
+    }
+
+    const unsubMatch = subscribeOnlineMatch(activeOnlineMatchId, (match) => {
+      if (!match) {
+        setActiveOnlineMatch(null);
+        return;
+      }
+
+      if (
+        match.rematchMatchId &&
+        match.rematchMatchId !== activeOnlineMatchId
+      ) {
+        enterOnlineMatch(match.rematchMatchId);
+        return;
+      }
+
+      const prev = prevOnlineSyncRef.current;
+      if (prev && prev.matchId === match.id) {
+        const progressed =
+          match.moveCount !== prev.moveCount ||
+          match.phase !== prev.phase ||
+          match.status !== prev.status;
+
+        if (progressed) {
+          setOnlineLocalSelectedNode(null);
+          setOnlineLocalStatusMsg(null);
+
+          if (match.phase === 'GAME_OVER' && prev.phase !== 'GAME_OVER') {
+            setVictoryDismissed(false);
+            soundEngine.play('win');
+            trackEvent('match_completed', {
+              mode: 'ONLINE_FRIENDS',
+              winner: match.winner,
+            });
+          } else if (match.phase === 'REMOVING' && prev.phase !== 'REMOVING') {
+            soundEngine.play('mill');
+          } else if (prev.phase === 'REMOVING' && match.phase !== 'REMOVING') {
+            soundEngine.play('remove');
+          } else if (match.moveCount > prev.moveCount) {
+            soundEngine.play(match.phase === 'PLACING' ? 'place' : 'move');
+          }
+        }
+      }
+
+      prevOnlineSyncRef.current = {
+        matchId: match.id,
+        moveCount: match.moveCount,
+        phase: match.phase,
+        status: match.status,
+      };
+
+      setActiveOnlineMatch(match);
+    });
+
+    return unsubMatch;
+  }, [authReady, authUser, activeOnlineMatchId, enterOnlineMatch]);
+
+  const isOnlineMatchActive =
+    mode === 'ONLINE_FRIENDS' && activeOnlineMatch !== null;
+
+  const displayState = useMemo(() => {
+    if (isOnlineMatchActive && activeOnlineMatch) {
+      const converted = onlineMatchToGameState(
+        activeOnlineMatch,
+        onlineLocalSelectedNode
+      );
+      if (onlineLocalStatusMsg) {
+        return { ...converted, statusMessage: onlineLocalStatusMsg };
+      }
+      return converted;
+    }
+    return gameState;
+  }, [
+    isOnlineMatchActive,
+    activeOnlineMatch,
+    onlineLocalSelectedNode,
+    onlineLocalStatusMsg,
+    gameState,
+  ]);
+
+  const localOnlinePlayer: 1 | 2 | null = useMemo(() => {
+    if (!isOnlineMatchActive || !activeOnlineMatch || !authUser) return null;
+    if (activeOnlineMatch.player1Uid === authUser.uid) return 1;
+    if (activeOnlineMatch.player2Uid === authUser.uid) return 2;
+    return null;
+  }, [isOnlineMatchActive, activeOnlineMatch, authUser]);
+
+  // Compulsory name login gate: cannot proceed until name is saved AND Firebase auth user is signed in
+  const welcomeNameOpen =
+    !showSplash &&
+    (!hasEnteredNameV2 ||
+      savedLocalName.trim().length < 2 ||
+      (authReady && !authUser));
+
+  const isLoggedInReady =
+    authReady && Boolean(authUser) && !welcomeNameOpen;
+
   const isComputerTurn =
     !showSplash &&
+    isLoggedInReady &&
     !entryChoiceOpen &&
     !setupOpen &&
+    !onlineFriendsOpen &&
     mode === 'VS_COMPUTER' &&
     gameState.currentTurn === 2 &&
     gameState.phase !== 'GAME_OVER';
 
   const p1OnBoard = useMemo(
-    () => countPiecesOnBoard(gameState.board, 1),
-    [gameState.board]
+    () => countPiecesOnBoard(displayState.board, 1),
+    [displayState.board]
   );
   const p2OnBoard = useMemo(
-    () => countPiecesOnBoard(gameState.board, 2),
-    [gameState.board]
+    () => countPiecesOnBoard(displayState.board, 2),
+    [displayState.board]
   );
 
   const applyAndTrackMove = useCallback(
@@ -131,12 +484,49 @@ export default function App() {
 
   const handleNodeClick = useCallback(
     (nodeId: number) => {
-      if (entryChoiceOpen || setupOpen) return;
+      if (
+        !isLoggedInReady ||
+        entryChoiceOpen ||
+        setupOpen ||
+        onlineFriendsOpen
+      ) {
+        return;
+      }
+
+      if (mode === 'ONLINE_FRIENDS') {
+        if (!activeOnlineMatch || !authUser) return;
+        soundEngine.unlock();
+        void applyOnlineMove(
+          activeOnlineMatch,
+          authUser.uid,
+          onlineLocalSelectedNode,
+          nodeId
+        ).then((res) => {
+          setOnlineLocalSelectedNode(res.localSelectedNode);
+          setOnlineLocalStatusMsg(res.localStatusMessage);
+          if (!res.committedToServer && res.sound) {
+            soundEngine.play(res.sound);
+          }
+        });
+        return;
+      }
+
       if (mode === 'VS_COMPUTER' && gameState.currentTurn === 2) return;
       soundEngine.unlock();
       applyAndTrackMove(gameState, nodeId);
     },
-    [entryChoiceOpen, setupOpen, mode, gameState, applyAndTrackMove]
+    [
+      isLoggedInReady,
+      entryChoiceOpen,
+      setupOpen,
+      onlineFriendsOpen,
+      mode,
+      activeOnlineMatch,
+      authUser,
+      onlineLocalSelectedNode,
+      gameState,
+      applyAndTrackMove,
+    ]
   );
 
   // Computer opponent turn loop
@@ -196,11 +586,23 @@ export default function App() {
 
   const handleRestart = useCallback(() => {
     soundEngine.unlock();
+
+    if (mode === 'ONLINE_FRIENDS' && activeOnlineMatch) {
+      if (activeOnlineMatch.status === 'ACTIVE') {
+        setLeaveConfirmOpen(true);
+      } else {
+        void createOnlineRematch(activeOnlineMatch).then((newId) => {
+          enterOnlineMatch(newId);
+        });
+      }
+      return;
+    }
+
     pendingAIMoveRef.current = null;
     setGameState(createInitialState());
     setVictoryDismissed(false);
     soundEngine.play('select');
-  }, []);
+  }, [mode, activeOnlineMatch, enterOnlineMatch]);
 
   const handleOpenModeSetup = useCallback(() => {
     soundEngine.unlock();
@@ -211,10 +613,12 @@ export default function App() {
   }, [mode, difficulty]);
 
   const startLocalMode = useCallback(
-    (nextMode: GameMode, nextDifficulty: AIDifficulty) => {
+    (nextMode: 'VS_COMPUTER' | 'TWO_PLAYER', nextDifficulty: AIDifficulty) => {
       soundEngine.unlock();
       soundEngine.play('select');
       pendingAIMoveRef.current = null;
+      setActiveOnlineMatchId(null);
+      setActiveOnlineMatch(null);
       setMode(nextMode);
       setDraftMode(nextMode);
       setDifficulty(nextDifficulty);
@@ -244,77 +648,255 @@ export default function App() {
     });
   }, []);
 
-  const player1Label = mode === 'VS_COMPUTER' ? 'You' : 'Player 1';
-  const player2Label = mode === 'VS_COMPUTER' ? 'Computer' : 'Player 2';
+  const handleSignInWithName = useCallback(async (rawName: string) => {
+    const cleanName = rawName.trim().slice(0, 40);
+    if (cleanName.length < 2) {
+      throw new Error('Kam se kam 2 letters ka naam likhein.');
+    }
+
+    pendingNameRef.current = cleanName;
+
+    if (auth.currentUser) {
+      await updateProfile(auth.currentUser, { displayName: cleanName }).catch(
+        () => {}
+      );
+      const profile = await ensureUserAndPlayerProfile(
+        auth.currentUser,
+        cleanName
+      );
+      try {
+        localStorage.setItem('rajantigri_player_name_v2', profile.displayName);
+      } catch {
+        // Ignore storage error
+      }
+      setSavedLocalName(profile.displayName);
+      setHasEnteredNameV2(true);
+      setUserProfile(profile);
+      setProfileError(null);
+      return;
+    }
+
+    const cred = await signInAnonymously(auth);
+    await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+    const profile = await ensureUserAndPlayerProfile(cred.user, cleanName);
+    try {
+      localStorage.setItem('rajantigri_player_name_v2', profile.displayName);
+    } catch {
+      // Ignore storage error
+    }
+    setSavedLocalName(profile.displayName);
+    setHasEnteredNameV2(true);
+    setUserProfile(profile);
+    setProfileError(null);
+  }, []);
+
+  const handleSignInWithGoogle = useCallback(async (preferredName?: string) => {
+    setProfileError(null);
+    const cleanPreferred = preferredName?.trim().slice(0, 40);
+    if (cleanPreferred) {
+      pendingNameRef.current = cleanPreferred;
+    }
+
+    try {
+      const res = await signInWithPopup(auth, googleProvider);
+      const chosenName =
+        cleanPreferred || res.user.displayName?.trim().slice(0, 40) || 'Player';
+      const profile = await ensureUserAndPlayerProfile(res.user, chosenName);
+      try {
+        localStorage.setItem('rajantigri_player_name_v2', profile.displayName);
+      } catch {
+        // Ignore storage error
+      }
+      setSavedLocalName(profile.displayName);
+      setHasEnteredNameV2(true);
+      setUserProfile(profile);
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: string }).code)
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        throw new Error(
+          'Is domain ko Firebase Console → Authentication → Authorized domains me add karein.'
+        );
+      }
+      if (code === 'auth/popup-blocked') {
+        throw new Error(
+          'Browser ne login popup block kiya — please allow karein.'
+        );
+      }
+      throw err;
+    }
+  }, []);
+
+  const player1Label = useMemo(() => {
+    if (isOnlineMatchActive && activeOnlineMatch) {
+      return localOnlinePlayer === 1
+        ? `${activeOnlineMatch.player1Name} (You)`
+        : activeOnlineMatch.player1Name;
+    }
+    return mode === 'VS_COMPUTER' ? 'You' : 'Player 1';
+  }, [isOnlineMatchActive, activeOnlineMatch, localOnlinePlayer, mode]);
+
+  const player2Label = useMemo(() => {
+    if (isOnlineMatchActive && activeOnlineMatch) {
+      return localOnlinePlayer === 2
+        ? `${activeOnlineMatch.player2Name} (You)`
+        : activeOnlineMatch.player2Name;
+    }
+    return mode === 'VS_COMPUTER' ? 'Computer' : 'Player 2';
+  }, [isOnlineMatchActive, activeOnlineMatch, localOnlinePlayer, mode]);
 
   // Concise instruction prompt for the current turn
   const turnGuidance = useMemo(() => {
     const isSolo = mode === 'VS_COMPUTER';
 
-    if (gameState.phase === 'GAME_OVER' && gameState.winner !== null) {
+    if (displayState.phase === 'GAME_OVER' && displayState.winner !== null) {
       if (isSolo) {
-        return gameState.winner === 1
+        return displayState.winner === 1
           ? 'You win the match!'
           : 'Computer wins the match.';
       }
-      return `Player ${gameState.winner} wins the match.`;
+      if (isOnlineMatchActive && activeOnlineMatch) {
+        const wName =
+          displayState.winner === 1
+            ? activeOnlineMatch.player1Name
+            : activeOnlineMatch.player2Name;
+        return localOnlinePlayer === displayState.winner
+          ? 'You win the match!'
+          : `${wName} wins the match.`;
+      }
+      return `Player ${displayState.winner} wins the match.`;
     }
 
-    if (isSolo && gameState.currentTurn === 2) {
-      if (gameState.phase === 'REMOVING') {
+    if (isSolo && displayState.currentTurn === 2) {
+      if (displayState.phase === 'REMOVING') {
         return 'Computer formed 3 in a row — removing a piece...';
       }
       return 'Computer is thinking...';
     }
 
-    if (gameState.statusMessage) {
-      if (!isSolo) return gameState.statusMessage;
-      return gameState.statusMessage
+    if (isOnlineMatchActive && activeOnlineMatch && localOnlinePlayer) {
+      const oppName =
+        localOnlinePlayer === 1
+          ? activeOnlineMatch.player2Name
+          : activeOnlineMatch.player1Name;
+      if (displayState.currentTurn !== localOnlinePlayer) {
+        if (displayState.phase === 'REMOVING') {
+          return `${oppName} formed 3 in a row — choosing a piece to remove...`;
+        }
+        return `Waiting for ${oppName}'s move...`;
+      }
+    }
+
+    if (displayState.statusMessage) {
+      if (isOnlineMatchActive && activeOnlineMatch) {
+        return displayState.statusMessage
+          .replace("Player 1's", `${activeOnlineMatch.player1Name}'s`)
+          .replace("Player 2's", `${activeOnlineMatch.player2Name}'s`)
+          .replace('Player 1', activeOnlineMatch.player1Name)
+          .replace('Player 2', activeOnlineMatch.player2Name);
+      }
+      if (!isSolo) return displayState.statusMessage;
+      return displayState.statusMessage
         .replace("Player 2's", "Computer's")
         .replace("Player 1's", 'your')
         .replace('Player 2', 'Computer')
         .replace('Player 1', 'You');
     }
 
-    const p = gameState.currentTurn;
-    const actor = isSolo ? 'Your turn' : `Player ${p}`;
+    const p = displayState.currentTurn;
+    const actor = isSolo
+      ? 'Your turn'
+      : isOnlineMatchActive
+        ? 'Your turn'
+        : `Player ${p}`;
 
-    if (gameState.phase === 'PLACING') {
+    if (displayState.phase === 'PLACING') {
       return `${actor}: Tap any empty point to place a piece.`;
     }
-    if (gameState.phase === 'REMOVING') {
+    if (displayState.phase === 'REMOVING') {
       return isSolo
         ? '3 in a row! Tap a Computer piece to remove.'
         : '3 in a row! Tap an opponent piece to remove.';
     }
-    if (gameState.selectedNode !== null) {
+    if (displayState.selectedNode !== null) {
       return `${actor}: Tap a green adjacent point along a board line.`;
     }
     if (
       isThreePieceCompletedLineState(
-        gameState.board,
+        displayState.board,
         p,
-        gameState.piecesInHand
+        displayState.piecesInHand
       )
     ) {
       return `${actor}: All 3 pieces form a line — move one piece to an adjacent empty point.`;
     }
     return `${actor}: Select one of your pieces to move.`;
-  }, [gameState, mode]);
+  }, [
+    displayState,
+    mode,
+    isOnlineMatchActive,
+    activeOnlineMatch,
+    localOnlinePlayer,
+  ]);
 
   const phaseLabel =
-    gameState.phase === 'PLACING'
+    displayState.phase === 'PLACING'
       ? 'Phase 1 · Placement'
-      : gameState.phase === 'REMOVING'
+      : displayState.phase === 'REMOVING'
         ? 'Mill · Capture'
-        : gameState.phase === 'MOVING'
+        : displayState.phase === 'MOVING'
           ? 'Phase 2 · Movement'
           : 'Match Complete';
 
   const modeSubtitle =
-    mode === 'VS_COMPUTER'
-      ? `vs Computer · ${DIFFICULTY_LABELS[difficulty]}`
-      : 'Nine Men\u2019s Morris · Pass & Play';
+    mode === 'ONLINE_FRIENDS'
+      ? 'Online Friends Match'
+      : mode === 'VS_COMPUTER'
+        ? `vs Computer · ${DIFFICULTY_LABELS[difficulty]}`
+        : 'Nine Men\u2019s Morris · Pass & Play';
+
+  const blockedUidSet = useMemo(
+    () => new Set(blockedPlayers.map((b) => b.blockedUid)),
+    [blockedPlayers]
+  );
+
+  const visibleIncomingRequests = useMemo(
+    () => incomingRequests.filter((r) => !blockedUidSet.has(r.fromUid)),
+    [incomingRequests, blockedUidSet]
+  );
+
+  const handleBlockSender = useCallback(
+    async (targetUid: string, targetName: string) => {
+      if (!authUser) return;
+      const pendingIds = incomingRequests
+        .filter((r) => r.fromUid === targetUid && r.status === 'PENDING')
+        .map((r) => r.id);
+      await blockPlayer(authUser.uid, targetUid, targetName, pendingIds);
+    },
+    [authUser, incomingRequests]
+  );
+
+  useEffect(() => {
+    let hasNew = false;
+    for (const req of visibleIncomingRequests) {
+      if (!seenIncomingReqIdsRef.current.has(req.id)) {
+        seenIncomingReqIdsRef.current.add(req.id);
+        hasNew = true;
+      }
+    }
+    if (hasNew && !showSplash && isLoggedInReady) {
+      soundEngine.play('mill');
+    }
+  }, [visibleIncomingRequests, showSplash, isLoggedInReady]);
+
+  const showFloatingInviteBanner =
+    visibleIncomingRequests.length > 0 &&
+    !onlineFriendsOpen &&
+    !showSplash &&
+    isLoggedInReady &&
+    !entryChoiceOpen;
 
   const activeTheme = APP_THEMES[appearance.themeId];
   const p1PieceSpec = PIECE_COLORS[appearance.p1Color];
@@ -341,7 +923,7 @@ export default function App() {
 
       {/* Sleek Matte Black & Cream Header Bar */}
       <header className="w-full border-b border-[#EAE1D0]/15 bg-[#0D0D10]/90 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-5xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
           <div className="flex items-baseline gap-2.5 min-w-0">
             <h1
               className={`font-display font-extrabold text-base sm:text-xl tracking-tight whitespace-nowrap shrink-0 ${activeTheme.accentTextClass}`}
@@ -353,11 +935,11 @@ export default function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={handleToggleSound}
-              className="min-h-[40px] min-w-[38px] sm:min-h-[42px] sm:min-w-[42px] px-1 rounded-xl text-[#D6CFC2] hover:text-[#F4EFE6] hover:bg-[#EAE1D0]/10 transition-colors flex items-center justify-center"
+              className="min-h-[40px] min-w-[36px] sm:min-h-[42px] sm:min-w-[42px] px-1 rounded-xl text-[#D6CFC2] hover:text-[#F4EFE6] hover:bg-[#EAE1D0]/10 transition-colors flex items-center justify-center"
               aria-label={
                 soundEnabled ? 'Mute sound effects' : 'Enable sound effects'
               }
@@ -370,12 +952,31 @@ export default function App() {
               )}
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.unlock();
+                soundEngine.play('select');
+                setOnlineFriendsOpen(true);
+              }}
+              className={`min-h-[40px] sm:min-h-[42px] px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition-colors flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 ${activeTheme.accentTextClass} ${activeTheme.accentBgClass} ${activeTheme.accentBorderClass}`}
+            >
+              <Wifi className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span className="hidden sm:inline">Friends Online</span>
+              <span className="sm:hidden">Online</span>
+              {visibleIncomingRequests.length > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[#F4EFE6] text-[#111114] font-mono-num">
+                  {visibleIncomingRequests.length}
+                </span>
+              )}
+            </button>
+
             <PWAInstallButton />
 
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
-              className="min-h-[40px] min-w-[38px] sm:min-h-[42px] sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#D6CFC2] hover:text-[#F4EFE6] hover:bg-[#EAE1D0]/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] min-w-[36px] sm:min-h-[42px] sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#D6CFC2] hover:text-[#F4EFE6] hover:bg-[#EAE1D0]/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
               aria-label="Rules"
               title="Rules"
             >
@@ -386,11 +987,18 @@ export default function App() {
             <button
               type="button"
               onClick={handleRestart}
-              className={`min-h-[40px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r font-bold text-xs sm:text-sm active:scale-[0.98] transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeTheme.ctaButtonClass}`}
+              className={`min-h-[40px] sm:min-h-[42px] px-2 sm:px-3.5 rounded-xl bg-gradient-to-r font-bold text-xs sm:text-sm active:scale-[0.98] transition-all flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 ${activeTheme.ctaButtonClass}`}
               aria-label="Restart Match"
             >
               <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>Restart</span>
+              <span className="hidden min-[410px]:inline">
+                {mode === 'ONLINE_FRIENDS' &&
+                activeOnlineMatch?.status === 'ACTIVE'
+                  ? 'Leave'
+                  : mode === 'ONLINE_FRIENDS'
+                    ? 'Rematch'
+                    : 'Restart'}
+              </span>
             </button>
           </div>
         </div>
@@ -414,10 +1022,67 @@ export default function App() {
         </div>
       )}
 
+      {/* Floating Incoming Request Popup */}
+      {showFloatingInviteBanner && (
+        <div
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[55] w-[min(94vw,430px)]"
+          role="alertdialog"
+          aria-label="Incoming Match Request"
+        >
+          <div className="rounded-2xl border border-[#EAE1D0]/45 bg-[#121216]/98 px-4 py-3.5 shadow-[0_18px_45px_rgba(0,0,0,0.75)] backdrop-blur-md space-y-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
+              <div className="text-xs sm:text-sm font-bold text-[#F4EFE6] truncate">
+                {visibleIncomingRequests[0].fromName} ne khelne ki request bheji
+                hai!
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const matchId = await acceptFriendInvite(
+                    visibleIncomingRequests[0]
+                  );
+                  enterOnlineMatch(matchId);
+                }}
+                className="min-h-[38px] px-2 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs hover:bg-[#FAF7F0] flex items-center justify-center gap-1 whitespace-nowrap"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Accept</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void declineFriendInvite(visibleIncomingRequests[0].id)
+                }
+                className="min-h-[38px] px-2 rounded-xl bg-[#1E1E24] text-xs font-semibold text-[#EAE1D0] border border-[#EAE1D0]/18 hover:bg-[#282830] flex items-center justify-center gap-1 whitespace-nowrap"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Reject</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleBlockSender(
+                    visibleIncomingRequests[0].fromUid,
+                    visibleIncomingRequests[0].fromName
+                  )
+                }
+                className="min-h-[38px] px-2 rounded-xl bg-red-500/15 text-xs font-semibold text-red-200 border border-red-400/35 hover:bg-red-500/25 flex items-center justify-center gap-1 whitespace-nowrap"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                <span>Block</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Playable Arena */}
       <main className="flex-1 w-full max-w-5xl mx-auto px-3 py-2.5 sm:px-6 sm:py-6 flex flex-col justify-center">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,540px)_minmax(300px,360px)] gap-2.5 sm:gap-5 lg:gap-8 items-center lg:items-start justify-center">
-          {/* Mobile Top HUD (Player 2 / Computer) */}
+          {/* Mobile Top HUD */}
           <div className="lg:hidden">
             <PlayerHud
               player={2}
@@ -430,12 +1095,12 @@ export default function App() {
               pieceColor={p2PieceSpec}
               isComputer={mode === 'VS_COMPUTER'}
               isThinking={isComputerTurn}
-              isCurrentTurn={gameState.currentTurn === 2}
-              phase={gameState.phase}
-              piecesInHand={gameState.piecesInHand[2]}
+              isCurrentTurn={displayState.currentTurn === 2}
+              phase={displayState.phase}
+              piecesInHand={displayState.piecesInHand[2]}
               piecesOnBoard={p2OnBoard}
-              captures={gameState.captures[2]}
-              isWinner={gameState.winner === 2}
+              captures={displayState.captures[2]}
+              isWinner={displayState.winner === 2}
             />
           </div>
 
@@ -454,41 +1119,58 @@ export default function App() {
           {/* Central Nine Men's Morris Board */}
           <div className="w-full max-w-[min(94vw,470px)] sm:max-w-[500px] lg:max-w-[540px] mx-auto">
             <Board
-              state={gameState}
+              state={displayState}
               onNodeClick={handleNodeClick}
               appearance={appearance}
             />
           </div>
 
-          {/* Mobile Bottom HUD (Player 1 / You) + Change Mode Button */}
+          {/* Mobile Bottom HUD + Quick Actions */}
           <div className="lg:hidden space-y-2.5">
             <PlayerHud
               player={1}
               playerName={player1Label}
               subtitleLabel={p1PieceSpec.label}
               pieceColor={p1PieceSpec}
-              isCurrentTurn={gameState.currentTurn === 1}
-              phase={gameState.phase}
-              piecesInHand={gameState.piecesInHand[1]}
+              isCurrentTurn={displayState.currentTurn === 1}
+              phase={displayState.phase}
+              piecesInHand={displayState.piecesInHand[1]}
               piecesOnBoard={p1OnBoard}
-              captures={gameState.captures[1]}
-              isWinner={gameState.winner === 1}
+              captures={displayState.captures[1]}
+              isWinner={displayState.winner === 1}
             />
 
-            <button
-              type="button"
-              onClick={handleOpenModeSetup}
-              className="w-full min-h-[44px] rounded-xl border border-[#EAE1D0]/20 futuristic-surface text-xs font-semibold text-[#F4EFE6] hover:border-[#EAE1D0]/40 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
-            >
-              <SlidersHorizontal
-                className={`w-4 h-4 ${activeTheme.accentTextClass}`}
-              />
-              <span>
-                {mode === 'VS_COMPUTER'
-                  ? `Play with Computer (${DIFFICULTY_LABELS[difficulty]}) · Change Mode`
-                  : 'Normal (2 Players) · Change Mode'}
-              </span>
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleOpenModeSetup}
+                className="min-h-[44px] rounded-xl border border-[#EAE1D0]/20 futuristic-surface text-xs font-semibold text-[#F4EFE6] hover:border-[#EAE1D0]/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+              >
+                <SlidersHorizontal
+                  className={`w-4 h-4 ${activeTheme.accentTextClass}`}
+                />
+                <span>
+                  {mode === 'ONLINE_FRIENDS'
+                    ? 'Online Friends'
+                    : mode === 'VS_COMPUTER'
+                      ? 'vs Computer'
+                      : '2 Players'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.unlock();
+                  soundEngine.play('select');
+                  setOnlineFriendsOpen(true);
+                }}
+                className={`min-h-[44px] rounded-xl border text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3 ${activeTheme.accentTextClass} ${activeTheme.accentBgClass} ${activeTheme.accentBorderClass}`}
+              >
+                <Users className="w-4 h-4" />
+                <span>Friends Online</span>
+              </button>
+            </div>
           </div>
 
           {/* Desktop Right Control Column */}
@@ -504,12 +1186,12 @@ export default function App() {
               pieceColor={p2PieceSpec}
               isComputer={mode === 'VS_COMPUTER'}
               isThinking={isComputerTurn}
-              isCurrentTurn={gameState.currentTurn === 2}
-              phase={gameState.phase}
-              piecesInHand={gameState.piecesInHand[2]}
+              isCurrentTurn={displayState.currentTurn === 2}
+              phase={displayState.phase}
+              piecesInHand={displayState.piecesInHand[2]}
               piecesOnBoard={p2OnBoard}
-              captures={gameState.captures[2]}
-              isWinner={gameState.winner === 2}
+              captures={displayState.captures[2]}
+              isWinner={displayState.winner === 2}
             />
 
             {/* Turn & Phase Prompt Card */}
@@ -519,7 +1201,7 @@ export default function App() {
               >
                 <span>{phaseLabel}</span>
                 <span className="font-mono-num">
-                  Move {gameState.moveCount}
+                  Move {displayState.moveCount}
                 </span>
               </div>
               <p className="text-sm font-medium text-[#F4EFE6] leading-snug">
@@ -532,12 +1214,12 @@ export default function App() {
               playerName={player1Label}
               subtitleLabel={p1PieceSpec.label}
               pieceColor={p1PieceSpec}
-              isCurrentTurn={gameState.currentTurn === 1}
-              phase={gameState.phase}
-              piecesInHand={gameState.piecesInHand[1]}
+              isCurrentTurn={displayState.currentTurn === 1}
+              phase={displayState.phase}
+              piecesInHand={displayState.piecesInHand[1]}
               piecesOnBoard={p1OnBoard}
-              captures={gameState.captures[1]}
-              isWinner={gameState.winner === 1}
+              captures={displayState.captures[1]}
+              isWinner={displayState.winner === 1}
             />
 
             {/* Match Action Buttons */}
@@ -559,7 +1241,14 @@ export default function App() {
                 className={`min-h-[44px] rounded-xl border text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3 ${activeTheme.accentTextClass} ${activeTheme.accentBgClass} ${activeTheme.accentBorderClass}`}
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>Restart</span>
+                <span>
+                  {mode === 'ONLINE_FRIENDS' &&
+                  activeOnlineMatch?.status === 'ACTIVE'
+                    ? 'Leave'
+                    : mode === 'ONLINE_FRIENDS'
+                      ? 'Rematch'
+                      : 'Restart'}
+                </span>
               </button>
             </div>
 
@@ -570,10 +1259,10 @@ export default function App() {
                   Recent Moves
                 </span>
                 <span className="font-mono-num">
-                  {gameState.history.length} logged
+                  {displayState.history.length} logged
                 </span>
               </div>
-              {gameState.history.length === 0 ? (
+              {displayState.history.length === 0 ? (
                 <p className="text-xs text-[#64748B]">
                   {mode === 'VS_COMPUTER'
                     ? 'No moves yet. Place your first piece to start.'
@@ -581,7 +1270,7 @@ export default function App() {
                 </p>
               ) : (
                 <ul className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                  {gameState.history.slice(0, 8).map((item) => (
+                  {displayState.history.slice(0, 8).map((item) => (
                     <li
                       key={item.id}
                       className="text-xs text-[#CBD5E1]/85 flex items-center justify-between gap-2 py-1 border-b border-white/5 last:border-none"
@@ -598,7 +1287,11 @@ export default function App() {
                             ? item.player === 1
                               ? 'You'
                               : 'CPU'
-                            : `P${item.player}`}
+                            : isOnlineMatchActive && activeOnlineMatch
+                              ? item.player === 1
+                                ? activeOnlineMatch.player1Name.split(' ')[0]
+                                : activeOnlineMatch.player2Name.split(' ')[0]
+                              : `P${item.player}`}
                         </strong>{' '}
                         {item.action === 'PLACE' && `placed at ${item.to}`}
                         {item.action === 'MOVE' &&
@@ -619,8 +1312,21 @@ export default function App() {
         </div>
       </main>
 
+      {/* Compulsory Name Login Gate */}
+      <WelcomeNameModal
+        open={welcomeNameOpen}
+        defaultName={
+          savedLocalName ||
+          userProfile?.displayName ||
+          authUser?.displayName ||
+          ''
+        }
+        onSubmitName={handleSignInWithName}
+        onSignInWithGoogle={handleSignInWithGoogle}
+      />
+
       <EntryChoiceModal
-        open={entryChoiceOpen}
+        open={isLoggedInReady && entryChoiceOpen}
         onPlayOnline={() => {
           soundEngine.unlock();
           soundEngine.play('select');
@@ -631,11 +1337,17 @@ export default function App() {
       />
 
       <ModeSetupModal
-        open={!entryChoiceOpen && setupOpen}
+        open={
+          isLoggedInReady &&
+          !entryChoiceOpen &&
+          setupOpen &&
+          !onlineFriendsOpen
+        }
         selectedMode={draftMode}
         selectedDifficulty={draftDifficulty}
         canClose={hasStartedOnce}
         themeId={appearance.themeId}
+        incomingRequestCount={visibleIncomingRequests.length}
         onSelectMode={(nextMode) => {
           soundEngine.unlock();
           setDraftMode(nextMode);
@@ -650,6 +1362,13 @@ export default function App() {
         onStartTwoPlayerMatch={() =>
           startLocalMode('TWO_PLAYER', draftDifficulty)
         }
+        onOpenOnlineFriends={() => {
+          soundEngine.unlock();
+          soundEngine.play('select');
+          setDraftMode('ONLINE_FRIENDS');
+          setSetupOpen(false);
+          setOnlineFriendsOpen(true);
+        }}
         onOpenSettings={() => {
           soundEngine.unlock();
           soundEngine.play('select');
@@ -657,6 +1376,86 @@ export default function App() {
         }}
         onClose={() => setSetupOpen(false)}
       />
+
+      <OnlineFriendsModal
+        open={isLoggedInReady && onlineFriendsOpen}
+        authReady={authReady}
+        authUser={authUser}
+        profileLoading={profileLoading}
+        profileError={profileError}
+        userProfile={userProfile}
+        publicPlayers={publicPlayers}
+        incomingRequests={visibleIncomingRequests}
+        outgoingRequests={outgoingRequests}
+        activeMatches={activeMatches}
+        blockedPlayers={blockedPlayers}
+        onSignInWithGoogle={() => handleSignInWithGoogle()}
+        onSendInvite={async (target) => {
+          if (!userProfile) return;
+          const req = await sendFriendInvite(userProfile, target);
+          pendingOutgoingIdsRef.current.add(req.id);
+        }}
+        onAcceptInvite={async (req) => {
+          const matchId = await acceptFriendInvite(req);
+          enterOnlineMatch(matchId);
+        }}
+        onDeclineInvite={declineFriendInvite}
+        onBlockSender={handleBlockSender}
+        onUnblockPlayer={async (targetUid) => {
+          if (!authUser) return;
+          await unblockPlayer(authUser.uid, targetUid);
+        }}
+        onCancelInvite={cancelFriendInvite}
+        onDismissRequest={dismissFriendRequest}
+        onJoinMatch={enterOnlineMatch}
+        onClose={() => {
+          setOnlineFriendsOpen(false);
+          if (!hasStartedOnce) {
+            setSetupOpen(true);
+          }
+        }}
+      />
+
+      {/* Leave Active Online Match Confirmation */}
+      {leaveConfirmOpen && activeOnlineMatch && authUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLeaveConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl futuristic-surface border border-[#EAE1D0]/25 p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-lg font-bold text-[#F4EFE6]">
+              Leave Online Match?
+            </h3>
+            <p className="mt-2 text-sm text-[#B8B0A2]">
+              Agar aap abhi match chhodenge, to aapka dost jeet jayega.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setLeaveConfirmOpen(false)}
+                className="min-h-[44px] rounded-xl bg-[#1E1E24] text-[#F4EFE6] text-sm font-semibold hover:bg-[#282830]"
+              >
+                Stay
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setLeaveConfirmOpen(false);
+                  await leaveOnlineMatch(activeOnlineMatch, authUser.uid);
+                }}
+                className="min-h-[44px] rounded-xl bg-red-500 text-white text-sm font-bold hover:bg-red-400"
+              >
+                Leave Match
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <SettingsModal
         open={settingsOpen}
@@ -668,9 +1467,20 @@ export default function App() {
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
 
       <VictoryModal
-        state={gameState}
+        state={displayState}
         mode={mode}
         visible={!victoryDismissed}
+        player1Label={
+          isOnlineMatchActive && activeOnlineMatch
+            ? activeOnlineMatch.player1Name
+            : 'Player 1'
+        }
+        player2Label={
+          isOnlineMatchActive && activeOnlineMatch
+            ? activeOnlineMatch.player2Name
+            : 'Player 2'
+        }
+        localOnlinePlayer={localOnlinePlayer}
         appearance={appearance}
         onInspectBoard={() => setVictoryDismissed(true)}
         onRestart={handleRestart}

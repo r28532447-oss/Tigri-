@@ -29,19 +29,19 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-dvh bg-[#0B1120] text-[#F1F5F9] flex items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-3xl bg-[#0E1629] border border-cyan-300/20 p-6 text-center shadow-2xl">
-            <h2 className="font-display text-xl font-bold text-cyan-300">
+        <div className="min-h-dvh bg-[#09090B] text-[#F4EFE6] flex items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-3xl bg-[#141418] border border-[#EAE1D0]/25 p-6 text-center shadow-2xl">
+            <h2 className="font-display text-xl font-bold text-[#F4EFE6]">
               Connection Issue
             </h2>
-            <p className="mt-2 text-sm text-[#94A3B8]">
+            <p className="mt-2 text-sm text-[#B8B0A2]">
               Something interrupted the session. Please reload to continue
               playing RajanTigri.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 w-full min-h-[46px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300 transition-colors flex items-center justify-center gap-2"
+              className="mt-5 w-full min-h-[46px] rounded-xl bg-gradient-to-r from-[#F6F1E7] to-[#E5DAC5] text-[#111114] font-bold text-sm hover:from-[#FAF7F0] hover:to-[#EDE4D2] transition-colors flex items-center justify-center gap-2"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Reload Game</span>

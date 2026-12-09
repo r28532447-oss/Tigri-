@@ -14,6 +14,7 @@ interface VictoryModalProps {
   visible: boolean;
   player1Label?: string;
   player2Label?: string;
+  localOnlinePlayer?: 1 | 2 | null;
   appearance?: AppearanceSettings;
   onInspectBoard: () => void;
   onRestart: () => void;
@@ -24,6 +25,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   state,
   mode,
   visible,
+  player1Label = 'Player 1',
+  player2Label = 'Player 2',
+  localOnlinePlayer = null,
   appearance = DEFAULT_APPEARANCE,
   onInspectBoard,
   onRestart,
@@ -40,26 +44,39 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     PIECE_COLORS[isP1 ? appearance.p1Color : appearance.p2Color];
   const theme = APP_THEMES[appearance.themeId];
 
+  const winnerName = winner === 1 ? player1Label : player2Label;
+  const loserDisplay = loser === 1 ? player1Label : player2Label;
+
   const winnerHeading =
     mode === 'VS_COMPUTER'
       ? winner === 1
         ? 'You Win!'
         : 'Computer Wins'
-      : `Player ${winner} Wins`;
+      : mode === 'ONLINE_FRIENDS' && localOnlinePlayer
+        ? winner === localOnlinePlayer
+          ? 'You Win!'
+          : `${winnerName} Wins`
+        : `Player ${winner} Wins`;
 
   const loserName =
     mode === 'VS_COMPUTER'
       ? loser === 1
         ? 'You have'
         : 'Computer has'
-      : `Player ${loser} has`;
+      : mode === 'ONLINE_FRIENDS'
+        ? loser === localOnlinePlayer
+          ? 'You have'
+          : `${loserDisplay} has`
+        : `Player ${loser} has`;
 
   const reasonText =
-    state.winReason === 'ZERO_PIECES'
-      ? `${loserName} zero pieces remaining on the board.`
-      : state.winReason === 'FEWER_THAN_THREE'
-        ? `${loserName} 2 or fewer pieces remaining.`
-        : `${loserName} no legal moves available.`;
+    state.winReason === 'OPPONENT_LEFT'
+      ? `${loserDisplay} left the match.`
+      : state.winReason === 'ZERO_PIECES'
+        ? `${loserName} zero pieces remaining on the board.`
+        : state.winReason === 'FEWER_THAN_THREE'
+          ? `${loserName} 2 or fewer pieces remaining.`
+          : `${loserName} no legal moves available.`;
 
   return (
     <div
@@ -115,7 +132,9 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             className={`w-full min-h-[48px] rounded-xl bg-gradient-to-r font-bold text-sm active:scale-[0.99] transition-all flex items-center justify-center gap-2 whitespace-nowrap ${theme.ctaButtonClass}`}
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Play Again</span>
+            <span>
+              {mode === 'ONLINE_FRIENDS' ? 'Rematch' : 'Play Again'}
+            </span>
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button
