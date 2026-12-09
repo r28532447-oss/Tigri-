@@ -36,6 +36,7 @@ import {
   chooseAIRemoval,
 } from './engine/ai';
 import {
+  BOARD_NODES,
   applyNodeClick,
   countPiecesOnBoard,
   createInitialState,
@@ -56,6 +57,7 @@ import {
   cancelFriendInvite,
   createOnlineRematch,
   declineFriendInvite,
+  deleteOnlineMatch,
   dismissFriendRequest,
   ensureUserAndPlayerProfile,
   leaveOnlineMatch,
@@ -147,6 +149,8 @@ export default function App() {
   );
   const [activeOnlineMatch, setActiveOnlineMatch] =
     useState<OnlineMatchDoc | null>(null);
+  const [endedOnlineMatch, setEndedOnlineMatch] =
+    useState<OnlineMatchDoc | null>(null);
   const [onlineLocalSelectedNode, setOnlineLocalSelectedNode] = useState<
     number | null
   >(null);
@@ -157,6 +161,7 @@ export default function App() {
 
   const pendingAIMoveRef = useRef<AIMovePair | null>(null);
   const pendingNameRef = useRef<string | undefined>(undefined);
+  const autoDeleteTimerRef = useRef<number | null>(null);
   const pendingOutgoingIdsRef = useRef<Set<string>>(new Set());
   const prevOutgoingStatusRef = useRef<Map<string, MatchRequestStatus>>(
     new Map()
@@ -167,6 +172,7 @@ export default function App() {
     moveCount: number;
     phase: GamePhase;
     status: string;
+    selectedNode: number;
   } | null>(null);
 
   useEffect(() => {
@@ -245,6 +251,11 @@ export default function App() {
   const enterOnlineMatch = useCallback((matchId: string) => {
     soundEngine.unlock();
     pendingAIMoveRef.current = null;
+    if (autoDeleteTimerRef.current !== null) {
+      window.clearTimeout(autoDeleteTimerRef.current);
+      autoDeleteTimerRef.current = null;
+    }
+    setEndedOnlineMatch(null);
     setMode('ONLINE_FRIENDS');
     setDraftMode('ONLINE_FRIENDS');
     setActiveOnlineMatchId(matchId);
@@ -370,6 +381,7 @@ export default function App() {
           match.moveCount !== prev.moveCount ||
           match.phase !== prev.phase ||
           match.status !== prev.status;
+        const selectionChanged = match.selectedNode !== prev.selectedNode;
 
         if (progressed) {
           setOnlineLocalSelectedNode(null);
@@ -389,6 +401,12 @@ export default function App() {
           } else if (match.moveCount > prev.moveCount) {
             soundEngine.play(match.phase === 'PLACING' ? 'place' : 'move');
           }
+        } else if (selectionChanged) {
+          setOnlineLocalSelectedNode(null);
+          setOnlineLocalStatusMsg(null);
+          if (match.selectedNode >= 0) {
+            soundEngine.play('select');
+          }
         }
       }
 
@@ -397,21 +415,41 @@ export default function App() {
         moveCount: match.moveCount,
         phase: match.phase,
         status: match.status,
+        selectedNode: match.selectedNode,
       };
+
+      if (match.phase === 'GAME_OVER' || match.status !== 'ACTIVE') {
+        setEndedOnlineMatch(match);
+        if (autoDeleteTimerRef.current === null) {
+          const idToDelete = match.id;
+          autoDeleteTimerRef.current = window.setTimeout(() => {
+            autoDeleteTimerRef.current = null;
+            void deleteOnlineMatch(idToDelete);
+          }, 3500);
+        }
+      }
 
       setActiveOnlineMatch(match);
     });
 
-    return unsubMatch;
+    return () => {
+      unsubMatch();
+      if (autoDeleteTimerRef.current !== null) {
+        window.clearTimeout(autoDeleteTimerRef.current);
+        autoDeleteTimerRef.current = null;
+      }
+    };
   }, [authReady, authUser, activeOnlineMatchId, enterOnlineMatch]);
 
+  const effectiveOnlineMatch = activeOnlineMatch ?? endedOnlineMatch;
+
   const isOnlineMatchActive =
-    mode === 'ONLINE_FRIENDS' && activeOnlineMatch !== null;
+    mode === 'ONLINE_FRIENDS' && effectiveOnlineMatch !== null;
 
   const displayState = useMemo(() => {
-    if (isOnlineMatchActive && activeOnlineMatch) {
+    if (isOnlineMatchActive && effectiveOnlineMatch) {
       const converted = onlineMatchToGameState(
-        activeOnlineMatch,
+        effectiveOnlineMatch,
         onlineLocalSelectedNode
       );
       if (onlineLocalStatusMsg) {
@@ -422,18 +460,18 @@ export default function App() {
     return gameState;
   }, [
     isOnlineMatchActive,
-    activeOnlineMatch,
+    effectiveOnlineMatch,
     onlineLocalSelectedNode,
     onlineLocalStatusMsg,
     gameState,
   ]);
 
   const localOnlinePlayer: 1 | 2 | null = useMemo(() => {
-    if (!isOnlineMatchActive || !activeOnlineMatch || !authUser) return null;
-    if (activeOnlineMatch.player1Uid === authUser.uid) return 1;
-    if (activeOnlineMatch.player2Uid === authUser.uid) return 2;
+    if (!isOnlineMatchActive || !effectiveOnlineMatch || !authUser) return null;
+    if (effectiveOnlineMatch.player1Uid === authUser.uid) return 1;
+    if (effectiveOnlineMatch.player2Uid === authUser.uid) return 2;
     return null;
-  }, [isOnlineMatchActive, activeOnlineMatch, authUser]);
+  }, [isOnlineMatchActive, effectiveOnlineMatch, authUser]);
 
   // Compulsory name login gate: cannot proceed until name is saved AND Firebase auth user is signed in
   const welcomeNameOpen =
@@ -587,11 +625,12 @@ export default function App() {
   const handleRestart = useCallback(() => {
     soundEngine.unlock();
 
-    if (mode === 'ONLINE_FRIENDS' && activeOnlineMatch) {
-      if (activeOnlineMatch.status === 'ACTIVE') {
+    if (mode === 'ONLINE_FRIENDS' && effectiveOnlineMatch) {
+      if (effectiveOnlineMatch.status === 'ACTIVE') {
         setLeaveConfirmOpen(true);
       } else {
-        void createOnlineRematch(activeOnlineMatch).then((newId) => {
+        void deleteOnlineMatch(effectiveOnlineMatch.id);
+        void createOnlineRematch(effectiveOnlineMatch).then((newId) => {
           enterOnlineMatch(newId);
         });
       }
@@ -602,23 +641,38 @@ export default function App() {
     setGameState(createInitialState());
     setVictoryDismissed(false);
     soundEngine.play('select');
-  }, [mode, activeOnlineMatch, enterOnlineMatch]);
+  }, [mode, effectiveOnlineMatch, enterOnlineMatch]);
 
   const handleOpenModeSetup = useCallback(() => {
     soundEngine.unlock();
+    if (
+      mode === 'ONLINE_FRIENDS' &&
+      effectiveOnlineMatch &&
+      effectiveOnlineMatch.status !== 'ACTIVE'
+    ) {
+      void deleteOnlineMatch(effectiveOnlineMatch.id);
+    }
     setDraftMode(mode);
     setDraftDifficulty(difficulty);
     setSetupOpen(true);
     soundEngine.play('select');
-  }, [mode, difficulty]);
+  }, [mode, difficulty, effectiveOnlineMatch]);
 
   const startLocalMode = useCallback(
     (nextMode: 'VS_COMPUTER' | 'TWO_PLAYER', nextDifficulty: AIDifficulty) => {
       soundEngine.unlock();
       soundEngine.play('select');
       pendingAIMoveRef.current = null;
+      if (
+        effectiveOnlineMatch &&
+        (effectiveOnlineMatch.status !== 'ACTIVE' ||
+          effectiveOnlineMatch.moveCount === 0)
+      ) {
+        void deleteOnlineMatch(effectiveOnlineMatch.id);
+      }
       setActiveOnlineMatchId(null);
       setActiveOnlineMatch(null);
+      setEndedOnlineMatch(null);
       setMode(nextMode);
       setDraftMode(nextMode);
       setDifficulty(nextDifficulty);
@@ -632,7 +686,7 @@ export default function App() {
         difficulty: nextMode === 'VS_COMPUTER' ? nextDifficulty : 'none',
       });
     },
-    []
+    [effectiveOnlineMatch]
   );
 
   const handleChangeAppearance = useCallback((next: AppearanceSettings) => {
@@ -776,26 +830,34 @@ export default function App() {
       return 'Computer is thinking...';
     }
 
-    if (isOnlineMatchActive && activeOnlineMatch && localOnlinePlayer) {
+    if (isOnlineMatchActive && effectiveOnlineMatch && localOnlinePlayer) {
       const oppName =
         localOnlinePlayer === 1
-          ? activeOnlineMatch.player2Name
-          : activeOnlineMatch.player1Name;
+          ? effectiveOnlineMatch.player2Name
+          : effectiveOnlineMatch.player1Name;
       if (displayState.currentTurn !== localOnlinePlayer) {
         if (displayState.phase === 'REMOVING') {
           return `${oppName} formed 3 in a row — choosing a piece to remove...`;
+        }
+        if (
+          displayState.phase === 'MOVING' &&
+          displayState.selectedNode !== null
+        ) {
+          const pickedLabel =
+            BOARD_NODES[displayState.selectedNode]?.label ?? '';
+          return `${oppName} picked goti at ${pickedLabel} — choosing destination...`;
         }
         return `Waiting for ${oppName}'s move...`;
       }
     }
 
     if (displayState.statusMessage) {
-      if (isOnlineMatchActive && activeOnlineMatch) {
+      if (isOnlineMatchActive && effectiveOnlineMatch) {
         return displayState.statusMessage
-          .replace("Player 1's", `${activeOnlineMatch.player1Name}'s`)
-          .replace("Player 2's", `${activeOnlineMatch.player2Name}'s`)
-          .replace('Player 1', activeOnlineMatch.player1Name)
-          .replace('Player 2', activeOnlineMatch.player2Name);
+          .replace("Player 1's", `${effectiveOnlineMatch.player1Name}'s`)
+          .replace("Player 2's", `${effectiveOnlineMatch.player2Name}'s`)
+          .replace('Player 1', effectiveOnlineMatch.player1Name)
+          .replace('Player 2', effectiveOnlineMatch.player2Name);
       }
       if (!isSolo) return displayState.statusMessage;
       return displayState.statusMessage
@@ -821,7 +883,8 @@ export default function App() {
         : '3 in a row! Tap an opponent piece to remove.';
     }
     if (displayState.selectedNode !== null) {
-      return `${actor}: Tap a green adjacent point along a board line.`;
+      const selectedLabel = BOARD_NODES[displayState.selectedNode]?.label ?? '';
+      return `${actor}: Moving from ${selectedLabel} — tap a green point.`;
     }
     if (
       isThreePieceCompletedLineState(
@@ -837,7 +900,38 @@ export default function App() {
     displayState,
     mode,
     isOnlineMatchActive,
-    activeOnlineMatch,
+    effectiveOnlineMatch,
+    localOnlinePlayer,
+  ]);
+
+  const latestMoveSummary = useMemo(() => {
+    const latest = displayState.history[0];
+    if (!latest) return null;
+
+    let actor = `Player ${latest.player}`;
+    if (mode === 'VS_COMPUTER') {
+      actor = latest.player === 1 ? 'You' : 'Computer';
+    } else if (isOnlineMatchActive && effectiveOnlineMatch) {
+      actor =
+        localOnlinePlayer === latest.player
+          ? 'You'
+          : latest.player === 1
+            ? effectiveOnlineMatch.player1Name
+            : effectiveOnlineMatch.player2Name;
+    }
+
+    if (latest.action === 'MOVE' && latest.from) {
+      return `${actor}: ${latest.from} → ${latest.to}`;
+    }
+    if (latest.action === 'PLACE') {
+      return `${actor} placed at ${latest.to}`;
+    }
+    return `${actor} removed ${latest.to}`;
+  }, [
+    displayState.history,
+    mode,
+    isOnlineMatchActive,
+    effectiveOnlineMatch,
     localOnlinePlayer,
   ]);
 
@@ -916,7 +1010,7 @@ export default function App() {
           src="./assets/aistudio/image_search_1796593395064_a3ac4666.jpg"
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-15 mix-blend-luminosity"
+          className="w-full h-full object-cover object-center opacity-10 grayscale"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#09090B]/70 via-[#0C0C0F]/60 to-[#060608]/85" />
       </div>
@@ -1105,15 +1199,23 @@ export default function App() {
           </div>
 
           {/* Mobile Turn Prompt Strip */}
-          <div className="lg:hidden px-3.5 py-2.5 rounded-xl futuristic-surface border border-[#EAE1D0]/18 flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#F4EFE6] truncate">
-              {turnGuidance}
-            </p>
-            <span
-              className={`text-[11px] font-mono-num whitespace-nowrap shrink-0 ${activeTheme.accentTextClass}`}
-            >
-              {phaseLabel}
-            </span>
+          <div className="lg:hidden px-3.5 py-2 rounded-xl futuristic-surface border border-[#EAE1D0]/18 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[#F4EFE6] truncate">
+                {turnGuidance}
+              </p>
+              <span
+                className={`text-[11px] font-mono-num whitespace-nowrap shrink-0 ${activeTheme.accentTextClass}`}
+              >
+                {phaseLabel}
+              </span>
+            </div>
+            {latestMoveSummary && (
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-300 font-medium">
+                <Check className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Last move: {latestMoveSummary}</span>
+              </div>
+            )}
           </div>
 
           {/* Central Nine Men's Morris Board */}
@@ -1207,6 +1309,14 @@ export default function App() {
               <p className="text-sm font-medium text-[#F4EFE6] leading-snug">
                 {turnGuidance}
               </p>
+              {latestMoveSummary && (
+                <div className="pt-1.5 border-t border-[#EAE1D0]/10 flex items-center gap-1.5 text-xs text-emerald-300 font-medium">
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    Last move: {latestMoveSummary}
+                  </span>
+                </div>
+              )}
             </div>
 
             <PlayerHud
@@ -1408,6 +1518,7 @@ export default function App() {
         onCancelInvite={cancelFriendInvite}
         onDismissRequest={dismissFriendRequest}
         onJoinMatch={enterOnlineMatch}
+        onDeleteMatch={deleteOnlineMatch}
         onClose={() => {
           setOnlineFriendsOpen(false);
           if (!hasStartedOnce) {
@@ -1432,7 +1543,9 @@ export default function App() {
               Leave Online Match?
             </h3>
             <p className="mt-2 text-sm text-[#B8B0A2]">
-              Agar aap abhi match chhodenge, to aapka dost jeet jayega.
+              {activeOnlineMatch.moveCount === 0
+                ? 'Abhi koi chaal nahi chali hai — match band karke delete kar diya jayega.'
+                : 'Agar aap abhi match chhodenge, to aapka dost jeet jayega.'}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
@@ -1446,7 +1559,14 @@ export default function App() {
                 type="button"
                 onClick={async () => {
                   setLeaveConfirmOpen(false);
+                  const wasZeroMoves = activeOnlineMatch.moveCount === 0;
                   await leaveOnlineMatch(activeOnlineMatch, authUser.uid);
+                  if (wasZeroMoves) {
+                    setActiveOnlineMatchId(null);
+                    setActiveOnlineMatch(null);
+                    setEndedOnlineMatch(null);
+                    setSetupOpen(true);
+                  }
                 }}
                 className="min-h-[44px] rounded-xl bg-red-500 text-white text-sm font-bold hover:bg-red-400"
               >
@@ -1471,13 +1591,13 @@ export default function App() {
         mode={mode}
         visible={!victoryDismissed}
         player1Label={
-          isOnlineMatchActive && activeOnlineMatch
-            ? activeOnlineMatch.player1Name
+          isOnlineMatchActive && effectiveOnlineMatch
+            ? effectiveOnlineMatch.player1Name
             : 'Player 1'
         }
         player2Label={
-          isOnlineMatchActive && activeOnlineMatch
-            ? activeOnlineMatch.player2Name
+          isOnlineMatchActive && effectiveOnlineMatch
+            ? effectiveOnlineMatch.player2Name
             : 'Player 2'
         }
         localOnlinePlayer={localOnlinePlayer}

@@ -43,6 +43,7 @@ interface OnlineFriendsModalProps {
   onCancelInvite: (requestId: string) => Promise<void>;
   onDismissRequest: (requestId: string) => Promise<void>;
   onJoinMatch: (matchId: string) => void;
+  onDeleteMatch: (matchId: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -67,6 +68,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
   onCancelInvite,
   onDismissRequest,
   onJoinMatch,
+  onDeleteMatch,
   onClose,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -292,14 +294,25 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                                 : `${oppName}'s turn`}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onJoinMatch(m.id)}
-                            className="min-h-[38px] px-3.5 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs flex items-center gap-1.5 shrink-0"
-                          >
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                            <span>Resume</span>
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onJoinMatch(m.id)}
+                              className="min-h-[38px] px-3.5 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs flex items-center gap-1.5"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-current" />
+                              <span>Resume</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void onDeleteMatch(m.id)}
+                              title="Delete match"
+                              aria-label="Delete active match"
+                              className="min-h-[38px] min-w-[36px] rounded-xl border border-[#EAE1D0]/15 bg-[#1D1D22] text-[#B8B0A2] hover:text-red-300 hover:border-red-400/35 flex items-center justify-center transition-colors"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
                       );
                     })}

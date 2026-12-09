@@ -68,9 +68,9 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
       className={`rounded-2xl border px-3.5 py-2.5 sm:px-4 sm:py-3 transition-all duration-150 ${activeSurface}`}
       aria-label={`${displayName} status`}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2.5">
         {/* Left: Futuristic piece token emblem + name + counts */}
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
           <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" aria-hidden="true">
             <svg viewBox="0 0 40 40" className="w-full h-full">
               <defs>
@@ -128,9 +128,9 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
             </svg>
           </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="font-display font-bold text-sm sm:text-base text-[#F4EFE6] whitespace-nowrap truncate">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-display font-bold text-sm sm:text-base text-[#F4EFE6] truncate">
                 {displayName}
               </span>
               {isComputer && (
@@ -139,20 +139,24 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
                   aria-hidden="true"
                 />
               )}
-              <span className="text-xs text-[#B8B0A2] whitespace-nowrap shrink-0">
+              <span className="text-[11px] sm:text-xs text-[#B8B0A2] whitespace-nowrap shrink-0">
                 {displaySub}
               </span>
             </div>
-            <div className="text-xs text-[#D6CFC2]/85 flex items-center gap-1.5 whitespace-nowrap">
-              <span className="font-mono-num">
-                {totalRemaining} {totalRemaining === 1 ? 'piece' : 'pieces'} left
+            <div className="text-[11px] sm:text-xs text-[#D6CFC2]/85 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-tight">
+              <span className="font-mono-num whitespace-nowrap">
+                {totalRemaining} left
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-num">{piecesOnBoard} on board</span>
+              <span className="font-mono-num whitespace-nowrap">
+                {piecesOnBoard} board
+              </span>
               {eliminatedCount > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono-num">{eliminatedCount} lost</span>
+                  <span className="font-mono-num whitespace-nowrap">
+                    {eliminatedCount} lost
+                  </span>
                 </>
               )}
             </div>

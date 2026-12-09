@@ -105,7 +105,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
           src="./assets/aistudio/image_search_1796637193396_c0581327.jpg"
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-15 mix-blend-luminosity"
+          className="w-full h-full object-cover object-center opacity-10 grayscale"
         />
         <div className="absolute inset-0 bg-[#08080A]/75" />
       </div>

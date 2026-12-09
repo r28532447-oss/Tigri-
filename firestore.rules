@@ -322,7 +322,9 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['rematchMatchId', 'updatedAt'])
           )
         );
-      allow delete: if false;
+      allow delete: if isSignedIn()
+        && isValidId(matchId)
+        && (existing().player1Uid == request.auth.uid || existing().player2Uid == request.auth.uid);
     }
   }
 }

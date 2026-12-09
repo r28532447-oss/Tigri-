@@ -43,7 +43,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
           src="./assets/aistudio/image_search_1796637193396_c0581327.jpg"
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-20 mix-blend-luminosity"
+          className="w-full h-full object-cover object-center opacity-10 grayscale"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#09090B]/80 via-[#0C0C0F]/70 to-[#060608]/92" />
       </div>

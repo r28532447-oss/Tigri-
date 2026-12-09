@@ -813,10 +813,36 @@ export async function applyOnlineMove(
   const currentState = onlineMatchToGameState(match, localSelectedNode);
   const { state: nextState, sound } = applyNodeClick(currentState, nodeId);
 
+  const selectionChanged =
+    nextState.phase === 'MOVING' &&
+    currentState.phase === 'MOVING' &&
+    nextState.selectedNode !== currentState.selectedNode &&
+    nextState.moveCount === currentState.moveCount;
+
   const actionCommitted =
     nextState.moveCount !== currentState.moveCount ||
     nextState.phase !== currentState.phase ||
     nextState.currentTurn !== currentState.currentTurn;
+
+  if (selectionChanged && !actionCommitted) {
+    const path = `matches/${match.id}`;
+    try {
+      await updateDoc(doc(db, 'matches', match.id), {
+        selectedNode: nextState.selectedNode ?? -1,
+        statusMessage: (nextState.statusMessage ?? '').slice(0, 200),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+
+    return {
+      committedToServer: true,
+      localSelectedNode: nextState.selectedNode,
+      localStatusMessage: nextState.statusMessage,
+      sound,
+    };
+  }
 
   if (!actionCommitted) {
     return {
@@ -879,11 +905,30 @@ export async function applyOnlineMove(
   };
 }
 
+export async function deleteOnlineMatch(matchId: string): Promise<void> {
+  if (!isValidFirebaseId(matchId)) return;
+  try {
+    await deleteDoc(doc(db, 'matches', matchId));
+  } catch {
+    // Ignore if opponent already deleted the finished match
+  }
+}
+
 export async function leaveOnlineMatch(
   match: OnlineMatchDoc,
   myUid: string
 ): Promise<void> {
-  if (match.status !== 'ACTIVE') return;
+  if (match.status !== 'ACTIVE') {
+    await deleteOnlineMatch(match.id);
+    return;
+  }
+
+  // If no moves were played yet, delete immediately instead of leaving a dead Move 0 match
+  if (match.moveCount === 0) {
+    await deleteOnlineMatch(match.id);
+    return;
+  }
+
   const winner: 1 | 2 = myUid === match.player1Uid ? 2 : 1;
   const leaverName =
     myUid === match.player1Uid ? match.player1Name : match.player2Name;
@@ -909,11 +954,7 @@ export async function createOnlineRematch(
   if (prevMatch.rematchMatchId) return prevMatch.rematchMatchId;
 
   const newMatchId = generateId('match');
-  const batch = writeBatch(db);
-  const newMatchRef = doc(db, 'matches', newMatchId);
-  const prevMatchRef = doc(db, 'matches', prevMatch.id);
-
-  batch.set(newMatchRef, {
+  const newMatchPayload = {
     id: newMatchId,
     player1Uid: prevMatch.player2Uid,
     player1Name: sanitizeDisplayName(prevMatch.player2Name),
@@ -942,17 +983,28 @@ export async function createOnlineRematch(
     rematchMatchId: '',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  });
-
-  batch.update(prevMatchRef, {
-    rematchMatchId: newMatchId,
-    updatedAt: serverTimestamp(),
-  });
+  };
 
   try {
-    await batch.commit();
+    const prevSnap = await getDoc(doc(db, 'matches', prevMatch.id));
+    if (prevSnap.exists()) {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'matches', newMatchId), newMatchPayload);
+      batch.update(doc(db, 'matches', prevMatch.id), {
+        rematchMatchId: newMatchId,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      return newMatchId;
+    }
+  } catch {
+    // Fall back to standalone creation if previous match was already deleted
+  }
+
+  try {
+    await setDoc(doc(db, 'matches', newMatchId), newMatchPayload);
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `matches/${newMatchId}`);
+    handleFirestoreError(err, OperationType.CREATE, `matches/${newMatchId}`);
   }
 
   return newMatchId;
