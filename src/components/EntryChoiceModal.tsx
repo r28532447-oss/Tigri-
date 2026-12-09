@@ -114,10 +114,10 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <div className="font-display font-bold text-base sm:text-lg text-[#F4EFE6]">
-                {canShowDownload ? '2. Play Online' : 'Play Online'}
+                {canShowDownload ? '2. Play Now' : 'Play Now'}
               </div>
               <p className="text-xs sm:text-sm text-[#B8B0A2] mt-0.5">
-                Play vs Computer, 2 Players, or Friends Online
+                Play vs Computer or 2 Players Pass &amp; Play
               </p>
             </div>
           </button>
@@ -175,7 +175,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowInstallGuide(false)}
-                className="w-full min-h-[44px] rounded-xl bg-cyan-400 text-[#07101F] font-bold text-sm hover:bg-cyan-300"
+                className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#F6F1E7] to-[#E5DAC5] text-[#111114] font-bold text-sm hover:from-[#FAF7F0] hover:to-[#EDE4D2]"
               >
                 Got it
               </button>
@@ -185,9 +185,9 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
                   setShowInstallGuide(false);
                   onPlayOnline();
                 }}
-                className="w-full min-h-[44px] rounded-xl bg-white/5 text-[#CBD5E1] font-medium text-sm border border-white/10 hover:bg-white/10"
+                className="w-full min-h-[44px] rounded-xl bg-[#1E1E24] text-[#F4EFE6] font-medium text-sm border border-[#EAE1D0]/18 hover:bg-[#282830]"
               >
-                Play Online Instead
+                Play in Browser
               </button>
             </div>
           </div>

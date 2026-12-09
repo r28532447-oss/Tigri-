@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Bot, Play, Settings, Users, Wifi } from 'lucide-react';
+import { ArrowLeft, Bot, Play, Settings, Users } from 'lucide-react';
 import { AIDifficulty, GameMode } from '../types/game';
 import { APP_THEMES, AppThemeId } from '../utils/appearance';
 
@@ -13,7 +13,6 @@ interface ModeSetupModalProps {
   onSelectDifficulty: (difficulty: AIDifficulty) => void;
   onStartComputerMatch: (difficulty: AIDifficulty) => void;
   onStartTwoPlayerMatch: () => void;
-  onOpenOnlineFriends: () => void;
   onOpenSettings: () => void;
   onClose: () => void;
 }
@@ -37,7 +36,6 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
   onSelectDifficulty,
   onStartComputerMatch,
   onStartTwoPlayerMatch,
-  onOpenOnlineFriends,
   onOpenSettings,
   onClose,
 }) => {
@@ -105,9 +103,9 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
           Choose How to Play
         </h2>
 
-        {/* Row 1: Two Separate Side-by-Side Boxes (Com | Normal) */}
+        {/* Two Separate Side-by-Side Boxes (Play with Computer | Normal) */}
         <div className="w-full grid grid-cols-2 gap-3.5 sm:gap-5">
-          {/* Box 1: Com (vs Computer) */}
+          {/* Box 1: Play with Computer */}
           <div
             className={`rounded-2xl futuristic-surface border p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition-all ${
               selectedMode === 'VS_COMPUTER'
@@ -181,32 +179,6 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
               className={`w-full min-h-[42px] rounded-xl bg-gradient-to-r font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 ${theme.ctaButtonClass}`}
             >
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Play</span>
-            </div>
-          </button>
-        </div>
-
-        {/* Row 2: One Centered Standalone Box (Online) */}
-        <div className="w-full flex justify-center mt-4 sm:mt-5">
-          <button
-            type="button"
-            onClick={onOpenOnlineFriends}
-            className={`w-[78%] sm:w-[56%] rounded-2xl futuristic-surface border p-4 sm:p-5 flex flex-col items-center text-center gap-3 transition-all hover:border-[#EAE1D0]/55 active:scale-[0.98] ${
-              selectedMode === 'ONLINE_FRIENDS'
-                ? 'border-[#EAE1D0]/55 shadow-[0_12px_32px_rgba(0,0,0,0.5)]'
-                : 'border-[#EAE1D0]/22'
-            }`}
-          >
-            <div className="w-11 h-11 rounded-xl border border-[#EAE1D0]/25 bg-[#1D1D22] text-[#F4EFE6] flex items-center justify-center">
-              <Wifi className="w-5 h-5" />
-            </div>
-            <div className="font-display text-sm sm:text-lg font-extrabold text-[#F4EFE6] leading-snug">
-              Play with Your Friends Online
-            </div>
-            <div
-              className={`w-full min-h-[40px] rounded-xl bg-gradient-to-r font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 ${theme.ctaButtonClass}`}
-            >
-              <Wifi className="w-3.5 h-3.5" />
               <span>Play</span>
             </div>
           </button>
