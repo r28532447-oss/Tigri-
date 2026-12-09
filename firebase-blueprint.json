@@ -20,6 +20,10 @@
           "type": "string",
           "maxLength": 512
         },
+        "playerNumber": {
+          "type": "number",
+          "description": "Unique sequential registration number (1, 2, 3...) assigned once."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -74,11 +78,19 @@
           "type": "string",
           "maxLength": 512
         },
+        "playerNumber": {
+          "type": "number",
+          "description": "Unique sequential registration number (1, 2, 3...) to tell apart players with identical names."
+        },
         "isPublic": {
           "type": "boolean"
         },
         "online": {
           "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
         },
         "updatedAt": {
           "type": "string",
@@ -279,6 +291,24 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PlayerCounter": {
+      "title": "PlayerCounter",
+      "description": "Atomic sequential registration counter and backfill map for 1, 2, 3 player numbers.",
+      "type": "object",
+      "properties": {
+        "nextNumber": {
+          "type": "number"
+        },
+        "legacyRanks": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nextNumber", "legacyRanks", "updatedAt"]
     }
   },
   "firestore": {
@@ -293,6 +323,10 @@
     "/players/{userId}": {
       "schema": { "$ref": "#/entities/PublicPlayer" },
       "description": "Non-PII player directory for 1-tap friend discovery and match requests."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/PlayerCounter" },
+      "description": "Sequential registration counter and backfill rank map for player numbering."
     },
     "/matchRequests/{requestId}": {
       "schema": { "$ref": "#/entities/MatchRequest" },

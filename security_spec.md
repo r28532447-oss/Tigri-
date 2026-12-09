@@ -3,7 +3,8 @@
 ## 1. Data Invariants
 - `users/{userId}` holds private account info and is strictly owner-only (`request.auth.uid == userId`, `allow list: if false`).
 - `users/{userId}/blocked/{blockedUid}` stores players blocked by `userId` (`owner-only read/write/delete`); `matchRequests` creation checks `!exists(/databases/$(database)/documents/users/$(incoming().toUid)/blocked/$(request.auth.uid))` so blocked senders cannot harass the recipient.
-- `players/{userId}` holds ONLY non-PII display info (`uid`, `displayName`, `photoUrl`, `isPublic`, `online`, `updatedAt`) with `allow list: if isSignedIn() && resource.data.isPublic == true`.
+- `players/{userId}` holds ONLY non-PII display info (`uid`, `displayName`, `photoUrl`, `playerNumber`, `isPublic`, `online`, `createdAt`, `updatedAt`) with `allow list: if isSignedIn() && resource.data.isPublic == true`. `playerNumber` is immutable once assigned.
+- `counters/players` stores `{ nextNumber, legacyRanks, updatedAt }` (`allow list: if false`); `legacyRanks` is immutable after creation and `nextNumber` can only increase by +0/+1 per transaction.
 - `matchRequests/{requestId}` can only be read by `fromUid` or `toUid`, created only by verified `fromUid` (`toUid != fromUid`, target `players/{toUid}` exists, sender not blocked by `toUid`), and accepted atomically with `existsAfter` on `matches/{matchId}`.
 - `matches/{matchId}` enforces turn authority (`(currentTurn == 1 ? player1Uid : player2Uid) == request.auth.uid`), strict `affectedKeys().hasOnly(...)`, and terminal state locking.
 

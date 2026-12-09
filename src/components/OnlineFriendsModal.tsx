@@ -94,14 +94,32 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
     return map;
   }, [outgoingRequests]);
 
+  const playerNumberByUid = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of publicPlayers) {
+      if (p.playerNumber !== null) {
+        map.set(p.uid, p.playerNumber);
+      }
+    }
+    return map;
+  }, [publicPlayers]);
+
   // Strictly exclude the current signed-in user so ONLY other players appear
   const otherPlayers = useMemo(() => {
     const myUid = authUser?.uid;
     const term = searchQuery.trim().toLowerCase();
+    const cleanNumTerm = term.startsWith('#') ? term.slice(1) : term;
     return publicPlayers.filter((p) => {
       if (myUid && p.uid === myUid) return false;
       if (blockedSet.has(p.uid)) return false;
-      if (term && !p.displayName.toLowerCase().includes(term)) return false;
+      if (term) {
+        const matchesName = p.displayName.toLowerCase().includes(term);
+        const matchesNum =
+          cleanNumTerm.length > 0 &&
+          p.playerNumber !== null &&
+          String(p.playerNumber).includes(cleanNumTerm);
+        if (!matchesName && !matchesNum) return false;
+      }
       return true;
     });
   }, [publicPlayers, authUser?.uid, blockedSet, searchQuery]);
@@ -213,14 +231,22 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                     Incoming Requests ({incomingRequests.length})
                   </div>
                   <div className="space-y-2">
-                    {incomingRequests.map((req) => (
-                      <div
-                        key={req.id}
-                        className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-3 space-y-2.5"
-                      >
-                        <div className="text-sm font-bold text-[#F4EFE6]">
-                          {req.fromName} ne khelne ki request bheji hai
-                        </div>
+                    {incomingRequests.map((req) => {
+                      const senderNum = playerNumberByUid.get(req.fromUid);
+                      return (
+                        <div
+                          key={req.id}
+                          className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-3 space-y-2.5"
+                        >
+                          <div className="text-sm font-bold text-[#F4EFE6] flex items-center gap-1.5 flex-wrap">
+                            <span>{req.fromName}</span>
+                            {senderNum !== undefined && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-[#121216] border border-[#EAE1D0]/25 text-[11px] font-bold font-mono-num text-[#E5DAC5]">
+                                #{senderNum}
+                              </span>
+                            )}
+                            <span>ne khelne ki request bheji hai</span>
+                          </div>
                         <div className="grid grid-cols-3 gap-2">
                           <button
                             type="button"
@@ -260,7 +286,8 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -273,18 +300,28 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                   </div>
                   <div className="space-y-2">
                     {activeMatches.map((m) => {
+                      const oppUid =
+                        m.player1Uid === authUser.uid
+                          ? m.player2Uid
+                          : m.player1Uid;
                       const oppName =
                         m.player1Uid === authUser.uid
                           ? m.player2Name
                           : m.player1Name;
+                      const oppNum = playerNumberByUid.get(oppUid);
                       return (
                         <div
                           key={m.id}
                           className="rounded-2xl border border-[#EAE1D0]/25 bg-[#121216] px-3.5 py-2.5 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <div className="text-sm font-bold text-[#F4EFE6] truncate">
-                              vs {oppName}
+                            <div className="text-sm font-bold text-[#F4EFE6] flex items-center gap-1.5 min-w-0">
+                              <span className="truncate">vs {oppName}</span>
+                              {oppNum !== undefined && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-[#1E1E24] border border-[#EAE1D0]/25 text-[11px] font-bold font-mono-num text-[#E5DAC5]">
+                                  #{oppNum}
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-[#B8B0A2]">
                               Move {m.moveCount} ·{' '}
@@ -327,8 +364,8 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search player by name..."
-                  aria-label="Search player by name"
+                  placeholder="Search player by name or #number..."
+                  aria-label="Search player by name or number"
                   className="w-full min-h-[42px] pl-10 pr-9 rounded-xl border border-[#EAE1D0]/22 bg-[#0E0E12] text-xs sm:text-sm text-[#F4EFE6] placeholder:text-[#787166] focus:outline-none focus:border-[#EAE1D0]/55"
                 />
                 {searchQuery && (
@@ -406,8 +443,15 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                             )}
 
                             <div className="min-w-0">
-                              <div className="text-sm font-bold text-[#F4EFE6] truncate">
-                                {player.displayName}
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-sm font-bold text-[#F4EFE6] truncate">
+                                  {player.displayName}
+                                </span>
+                                {player.playerNumber !== null && (
+                                  <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-[#1E1E24] border border-[#EAE1D0]/25 text-[11px] font-bold font-mono-num text-[#E5DAC5]">
+                                    #{player.playerNumber}
+                                  </span>
+                                )}
                               </div>
                               <div className="flex items-center gap-1.5 text-[11px]">
                                 <span
@@ -502,14 +546,21 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                     Blocked Players ({blockedPlayers.length})
                   </div>
                   <div className="space-y-1.5">
-                    {blockedPlayers.map((b) => (
-                      <div
-                        key={b.blockedUid}
-                        className="rounded-xl border border-red-400/20 bg-red-500/8 px-3 py-2 flex items-center justify-between gap-2"
-                      >
-                        <span className="text-xs font-semibold text-[#F4EFE6] truncate">
-                          {b.blockedName}
-                        </span>
+                    {blockedPlayers.map((b) => {
+                      const bNum = playerNumberByUid.get(b.blockedUid);
+                      return (
+                        <div
+                          key={b.blockedUid}
+                          className="rounded-xl border border-red-400/20 bg-red-500/8 px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <span className="text-xs font-semibold text-[#F4EFE6] flex items-center gap-1.5 min-w-0">
+                            <span className="truncate">{b.blockedName}</span>
+                            {bNum !== undefined && (
+                              <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-[#121216] border border-[#EAE1D0]/20 text-[10px] font-bold font-mono-num text-[#C8BFA8]">
+                                #{bNum}
+                              </span>
+                            )}
+                          </span>
                         <button
                           type="button"
                           onClick={() => void onUnblockPlayer(b.blockedUid)}
@@ -519,7 +570,8 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                           <span>Unblock</span>
                         </button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}

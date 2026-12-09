@@ -5,9 +5,11 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -82,12 +84,14 @@ export interface UserProfile {
   uid: string;
   displayName: string;
   photoUrl: string;
+  playerNumber: number;
 }
 
 export interface PublicPlayer {
   uid: string;
   displayName: string;
   photoUrl: string;
+  playerNumber: number | null;
   isPublic: boolean;
   online: boolean;
   updatedAtMs: number;
@@ -188,6 +192,113 @@ function generateId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${rand}`.slice(0, 64);
 }
 
+function parseValidNumber(val: unknown): number | null {
+  const n = Number(val);
+  return Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : null;
+}
+
+async function assignOrGetPlayerNumber(
+  uid: string,
+  knownExistingNumber?: number | null
+): Promise<number> {
+  if (knownExistingNumber && knownExistingNumber >= 1) {
+    return knownExistingNumber;
+  }
+
+  const counterRef = doc(db, 'counters', 'players');
+  const legacyRanksSeed: Record<string, number> = {};
+  let seedNextNumber = 1;
+
+  try {
+    const existingCounter = await getDoc(counterRef);
+    if (!existingCounter.exists()) {
+      const playersSnap = await getDocs(
+        query(
+          collection(db, 'players'),
+          where('isPublic', '==', true),
+          limit(500)
+        )
+      );
+      const sortedDocs = playersSnap.docs
+        .map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          const createdMs = timestampToMs(data.createdAt);
+          const updatedMs = timestampToMs(data.updatedAt);
+          return {
+            uid: String(data.uid ?? d.id),
+            playerNum: parseValidNumber(data.playerNumber),
+            sortMs: createdMs > 0 ? createdMs : updatedMs,
+          };
+        })
+        .sort((a, b) => {
+          if (a.sortMs !== b.sortMs) {
+            if (a.sortMs === 0) return 1;
+            if (b.sortMs === 0) return -1;
+            return a.sortMs - b.sortMs;
+          }
+          return a.uid.localeCompare(b.uid);
+        });
+
+      let maxNum = 0;
+      const unnumbered: string[] = [];
+      for (const item of sortedDocs) {
+        if (item.playerNum !== null) {
+          if (item.playerNum > maxNum) maxNum = item.playerNum;
+        } else {
+          unnumbered.push(item.uid);
+        }
+      }
+
+      let cursor = maxNum + 1;
+      for (const legacyUid of unnumbered) {
+        legacyRanksSeed[legacyUid] = cursor++;
+      }
+      seedNextNumber = cursor;
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, 'counters/players');
+  }
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(counterRef);
+      if (!snap.exists()) {
+        const hasUidInLegacy = Object.prototype.hasOwnProperty.call(
+          legacyRanksSeed,
+          uid
+        );
+        const myNum = hasUidInLegacy ? legacyRanksSeed[uid] : seedNextNumber;
+        const nextNum = hasUidInLegacy ? seedNextNumber : seedNextNumber + 1;
+        tx.set(counterRef, {
+          nextNumber: nextNum,
+          legacyRanks: legacyRanksSeed,
+          updatedAt: serverTimestamp(),
+        });
+        return myNum;
+      }
+
+      const data = snap.data() as Record<string, unknown>;
+      const legacyRanks =
+        typeof data.legacyRanks === 'object' && data.legacyRanks !== null
+          ? (data.legacyRanks as Record<string, unknown>)
+          : {};
+      const legacyVal = parseValidNumber(legacyRanks[uid]);
+      if (legacyVal !== null) {
+        return legacyVal;
+      }
+
+      const currentNext = parseValidNumber(data.nextNumber) ?? 1;
+      tx.update(counterRef, {
+        nextNumber: currentNext + 1,
+        updatedAt: serverTimestamp(),
+      });
+      return currentNext;
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'counters/players');
+  }
+}
+
 export async function ensureUserAndPlayerProfile(
   user: User,
   preferredName?: string
@@ -197,17 +308,42 @@ export async function ensureUserAndPlayerProfile(
   const playerPath = `players/${uid}`;
 
   let existingDisplayName = '';
+  let existingUserNum: number | null = null;
   let userExists = false;
   try {
     const userSnap = await getDoc(doc(db, 'users', uid));
     if (userSnap.exists()) {
       userExists = true;
-      const data = userSnap.data() as { displayName?: string };
+      const data = userSnap.data() as {
+        displayName?: string;
+        playerNumber?: unknown;
+      };
       existingDisplayName = data.displayName ?? '';
+      existingUserNum = parseValidNumber(data.playerNumber);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, userPath);
   }
+
+  let playerExists = false;
+  let existingPlayerNum: number | null = null;
+  let playerHasCreatedAt = false;
+  try {
+    const playerSnap = await getDoc(doc(db, 'players', uid));
+    if (playerSnap.exists()) {
+      playerExists = true;
+      const pData = playerSnap.data() as Record<string, unknown>;
+      existingPlayerNum = parseValidNumber(pData.playerNumber);
+      playerHasCreatedAt = Boolean(pData.createdAt);
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, playerPath);
+  }
+
+  const playerNumber = await assignOrGetPlayerNumber(
+    uid,
+    existingPlayerNum ?? existingUserNum
+  );
 
   const displayName = sanitizeDisplayName(
     preferredName || existingDisplayName || user.displayName || 'Player'
@@ -220,26 +356,26 @@ export async function ensureUserAndPlayerProfile(
         uid,
         displayName,
         photoUrl,
+        playerNumber,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-    } else if (preferredName && preferredName.trim() !== existingDisplayName) {
-      await updateDoc(doc(db, 'users', uid), {
+    } else if (
+      existingUserNum === null ||
+      (preferredName && preferredName.trim() !== existingDisplayName)
+    ) {
+      const updatePayload: Record<string, unknown> = {
         displayName,
         photoUrl,
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (existingUserNum === null) {
+        updatePayload.playerNumber = playerNumber;
+      }
+      await updateDoc(doc(db, 'users', uid), updatePayload);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, userPath);
-  }
-
-  let playerExists = false;
-  try {
-    const playerSnap = await getDoc(doc(db, 'players', uid));
-    playerExists = playerSnap.exists();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, playerPath);
   }
 
   try {
@@ -248,23 +384,32 @@ export async function ensureUserAndPlayerProfile(
         uid,
         displayName,
         photoUrl,
+        playerNumber,
         isPublic: true,
         online: true,
+        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'players', uid), {
+      const playerUpdatePayload: Record<string, unknown> = {
         displayName,
         photoUrl,
         online: true,
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (existingPlayerNum === null) {
+        playerUpdatePayload.playerNumber = playerNumber;
+      }
+      if (!playerHasCreatedAt) {
+        playerUpdatePayload.createdAt = serverTimestamp();
+      }
+      await updateDoc(doc(db, 'players', uid), playerUpdatePayload);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, playerPath);
   }
 
-  return { uid, displayName, photoUrl };
+  return { uid, displayName, photoUrl, playerNumber };
 }
 
 export async function updateMyDisplayName(
@@ -277,28 +422,56 @@ export async function updateMyDisplayName(
   const userPath = `users/${uid}`;
   const playerPath = `players/${uid}`;
 
+  let existingNumber: number | null = null;
   try {
-    await updateDoc(doc(db, 'users', uid), {
+    const userSnap = await getDoc(doc(db, 'users', uid));
+    if (userSnap.exists()) {
+      existingNumber = parseValidNumber(
+        (userSnap.data() as Record<string, unknown>).playerNumber
+      );
+    }
+  } catch {
+    // Ignore read error, resolved below
+  }
+  const playerNumber = await assignOrGetPlayerNumber(uid, existingNumber);
+
+  try {
+    const payload: Record<string, unknown> = {
       displayName,
       photoUrl,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (existingNumber === null) {
+      payload.playerNumber = playerNumber;
+    }
+    await updateDoc(doc(db, 'users', uid), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, userPath);
   }
 
   try {
-    await updateDoc(doc(db, 'players', uid), {
+    const playerSnap = await getDoc(doc(db, 'players', uid));
+    const pData = playerSnap.exists()
+      ? (playerSnap.data() as Record<string, unknown>)
+      : {};
+    const payload: Record<string, unknown> = {
       displayName,
       photoUrl,
       online: true,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (parseValidNumber(pData.playerNumber) === null) {
+      payload.playerNumber = playerNumber;
+    }
+    if (!pData.createdAt) {
+      payload.createdAt = serverTimestamp();
+    }
+    await updateDoc(doc(db, 'players', uid), payload);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, playerPath);
   }
 
-  return { uid, displayName, photoUrl };
+  return { uid, displayName, photoUrl, playerNumber };
 }
 
 export async function setPlayerOnlineStatus(
@@ -329,6 +502,7 @@ export async function fetchPublicPlayer(
       uid: String(d.uid ?? uid),
       displayName: sanitizeDisplayName(d.displayName as string),
       photoUrl: sanitizePhotoUrl(d.photoUrl as string),
+      playerNumber: parseValidNumber(d.playerNumber),
       isPublic: Boolean(d.isPublic),
       online: Boolean(d.online),
       updatedAtMs: timestampToMs(d.updatedAt),
@@ -346,37 +520,139 @@ export function subscribePublicPlayers(
   const q = query(
     collection(db, path),
     where('isPublic', '==', true),
-    limit(100)
+    limit(500)
   );
-  return onSnapshot(
+
+  interface RawPlayerRow {
+    uid: string;
+    displayName: string;
+    photoUrl: string;
+    playerNumber: number | null;
+    isPublic: boolean;
+    online: boolean;
+    createdAtMs: number;
+    updatedAtMs: number;
+  }
+
+  let rawRows: RawPlayerRow[] = [];
+  let legacyRanks: Record<string, number> = {};
+  let counterHasDoc = false;
+
+  const emitMerged = () => {
+    const sortedAll = [...rawRows].sort((a, b) => {
+      const aTime = a.createdAtMs > 0 ? a.createdAtMs : a.updatedAtMs;
+      const bTime = b.createdAtMs > 0 ? b.createdAtMs : b.updatedAtMs;
+      if (aTime !== bTime) {
+        if (aTime === 0) return 1;
+        if (bTime === 0) return -1;
+        return aTime - bTime;
+      }
+      return a.uid.localeCompare(b.uid);
+    });
+
+    let maxKnown = 0;
+    for (const r of sortedAll) {
+      const n = r.playerNumber ?? parseValidNumber(legacyRanks[r.uid]);
+      if (n !== null && n > maxKnown) maxKnown = n;
+    }
+    for (const val of Object.values(legacyRanks)) {
+      if (val > maxKnown) maxKnown = val;
+    }
+
+    const fallbackNumbers = new Map<string, number>();
+    let cursor = maxKnown + 1;
+    for (const r of sortedAll) {
+      const known = r.playerNumber ?? parseValidNumber(legacyRanks[r.uid]);
+      if (known !== null) {
+        fallbackNumbers.set(r.uid, known);
+      } else if (!counterHasDoc || rawRows.length > 0) {
+        fallbackNumbers.set(r.uid, cursor++);
+      }
+    }
+
+    const list: PublicPlayer[] = [];
+    for (const row of rawRows) {
+      // Never include own user in Other Players list
+      if (row.uid === currentUid) continue;
+      const resolvedNum =
+        row.playerNumber ??
+        parseValidNumber(legacyRanks[row.uid]) ??
+        fallbackNumbers.get(row.uid) ??
+        null;
+      list.push({
+        uid: row.uid,
+        displayName: row.displayName,
+        photoUrl: row.photoUrl,
+        playerNumber: resolvedNum,
+        isPublic: row.isPublic,
+        online: row.online,
+        updatedAtMs: row.updatedAtMs,
+      });
+    }
+
+    list.sort((a, b) => {
+      const aLive = isPlayerLiveOnline(a) ? 1 : 0;
+      const bLive = isPlayerLiveOnline(b) ? 1 : 0;
+      if (aLive !== bLive) return bLive - aLive;
+      const aNum = a.playerNumber ?? Number.MAX_SAFE_INTEGER;
+      const bNum = b.playerNumber ?? Number.MAX_SAFE_INTEGER;
+      if (aNum !== bNum) return aNum - bNum;
+      return a.displayName.localeCompare(b.displayName);
+    });
+
+    onPlayers(list);
+  };
+
+  const unsubPlayers = onSnapshot(
     q,
     (snapshot) => {
-      const list: PublicPlayer[] = [];
-      for (const d of snapshot.docs) {
-        if (d.id === currentUid) continue;
+      rawRows = snapshot.docs.map((d) => {
         const data = d.data() as Record<string, unknown>;
-        const playerUid = String(data.uid ?? d.id);
-        if (playerUid === currentUid) continue;
-        list.push({
-          uid: playerUid,
+        return {
+          uid: String(data.uid ?? d.id),
           displayName: sanitizeDisplayName(data.displayName as string),
           photoUrl: sanitizePhotoUrl(data.photoUrl as string),
+          playerNumber: parseValidNumber(data.playerNumber),
           isPublic: Boolean(data.isPublic),
           online: Boolean(data.online),
+          createdAtMs: timestampToMs(data.createdAt),
           updatedAtMs: timestampToMs(data.updatedAt),
-        });
-      }
-      list.sort((a, b) => {
-        const aLive = isPlayerLiveOnline(a) ? 1 : 0;
-        const bLive = isPlayerLiveOnline(b) ? 1 : 0;
-        if (aLive !== bLive) return bLive - aLive;
-        if (b.updatedAtMs !== a.updatedAtMs) return b.updatedAtMs - a.updatedAtMs;
-        return a.displayName.localeCompare(b.displayName);
+        };
       });
-      onPlayers(list);
+      emitMerged();
     },
     (err) => handleFirestoreError(err, OperationType.LIST, path)
   );
+
+  const unsubCounter = onSnapshot(
+    doc(db, 'counters', 'players'),
+    (snap) => {
+      if (snap.exists()) {
+        counterHasDoc = true;
+        const data = snap.data() as Record<string, unknown>;
+        const rawMap =
+          typeof data.legacyRanks === 'object' && data.legacyRanks !== null
+            ? (data.legacyRanks as Record<string, unknown>)
+            : {};
+        const cleaned: Record<string, number> = {};
+        for (const [k, v] of Object.entries(rawMap)) {
+          const parsed = parseValidNumber(v);
+          if (parsed !== null) cleaned[k] = parsed;
+        }
+        legacyRanks = cleaned;
+      } else {
+        counterHasDoc = false;
+        legacyRanks = {};
+      }
+      emitMerged();
+    },
+    (err) => handleFirestoreError(err, OperationType.GET, 'counters/players')
+  );
+
+  return () => {
+    unsubPlayers();
+    unsubCounter();
+  };
 }
 
 export function subscribeIncomingRequests(

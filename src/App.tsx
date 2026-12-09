@@ -783,23 +783,52 @@ export default function App() {
     }
   }, []);
 
+  const playerNumberByUid = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of publicPlayers) {
+      if (p.playerNumber !== null) {
+        map.set(p.uid, p.playerNumber);
+      }
+    }
+    if (userProfile?.playerNumber) {
+      map.set(userProfile.uid, userProfile.playerNumber);
+    }
+    return map;
+  }, [publicPlayers, userProfile]);
+
   const player1Label = useMemo(() => {
-    if (isOnlineMatchActive && activeOnlineMatch) {
-      return localOnlinePlayer === 1
-        ? `${activeOnlineMatch.player1Name} (You)`
-        : activeOnlineMatch.player1Name;
+    if (isOnlineMatchActive && effectiveOnlineMatch) {
+      const p1Num = playerNumberByUid.get(effectiveOnlineMatch.player1Uid);
+      const baseName = p1Num
+        ? `${effectiveOnlineMatch.player1Name} #${p1Num}`
+        : effectiveOnlineMatch.player1Name;
+      return localOnlinePlayer === 1 ? `${baseName} (You)` : baseName;
     }
     return mode === 'VS_COMPUTER' ? 'You' : 'Player 1';
-  }, [isOnlineMatchActive, activeOnlineMatch, localOnlinePlayer, mode]);
+  }, [
+    isOnlineMatchActive,
+    effectiveOnlineMatch,
+    localOnlinePlayer,
+    mode,
+    playerNumberByUid,
+  ]);
 
   const player2Label = useMemo(() => {
-    if (isOnlineMatchActive && activeOnlineMatch) {
-      return localOnlinePlayer === 2
-        ? `${activeOnlineMatch.player2Name} (You)`
-        : activeOnlineMatch.player2Name;
+    if (isOnlineMatchActive && effectiveOnlineMatch) {
+      const p2Num = playerNumberByUid.get(effectiveOnlineMatch.player2Uid);
+      const baseName = p2Num
+        ? `${effectiveOnlineMatch.player2Name} #${p2Num}`
+        : effectiveOnlineMatch.player2Name;
+      return localOnlinePlayer === 2 ? `${baseName} (You)` : baseName;
     }
     return mode === 'VS_COMPUTER' ? 'Computer' : 'Player 2';
-  }, [isOnlineMatchActive, activeOnlineMatch, localOnlinePlayer, mode]);
+  }, [
+    isOnlineMatchActive,
+    effectiveOnlineMatch,
+    localOnlinePlayer,
+    mode,
+    playerNumberByUid,
+  ]);
 
   // Concise instruction prompt for the current turn
   const turnGuidance = useMemo(() => {
@@ -1127,8 +1156,11 @@ export default function App() {
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
               <div className="text-xs sm:text-sm font-bold text-[#F4EFE6] truncate">
-                {visibleIncomingRequests[0].fromName} ne khelne ki request bheji
-                hai!
+                {visibleIncomingRequests[0].fromName}
+                {playerNumberByUid.get(visibleIncomingRequests[0].fromUid)
+                  ? ` #${playerNumberByUid.get(visibleIncomingRequests[0].fromUid)}`
+                  : ''}{' '}
+                ne khelne ki request bheji hai!
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -1592,12 +1624,20 @@ export default function App() {
         visible={!victoryDismissed}
         player1Label={
           isOnlineMatchActive && effectiveOnlineMatch
-            ? effectiveOnlineMatch.player1Name
+            ? `${effectiveOnlineMatch.player1Name}${
+                playerNumberByUid.get(effectiveOnlineMatch.player1Uid)
+                  ? ` #${playerNumberByUid.get(effectiveOnlineMatch.player1Uid)}`
+                  : ''
+              }`
             : 'Player 1'
         }
         player2Label={
           isOnlineMatchActive && effectiveOnlineMatch
-            ? effectiveOnlineMatch.player2Name
+            ? `${effectiveOnlineMatch.player2Name}${
+                playerNumberByUid.get(effectiveOnlineMatch.player2Uid)
+                  ? ` #${playerNumberByUid.get(effectiveOnlineMatch.player2Uid)}`
+                  : ''
+              }`
             : 'Player 2'
         }
         localOnlinePlayer={localOnlinePlayer}
