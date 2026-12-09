@@ -34,7 +34,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
       aria-modal="true"
       aria-labelledby="entry-choice-title"
     >
-      {/* Futuristic backdrop with subtle game visual */}
+      {/* Matte Black & Warm Cream Backdrop */}
       <div
         className="fixed inset-0 -z-10 overflow-hidden futuristic-arena-bg pointer-events-none"
         aria-hidden="true"
@@ -43,29 +43,29 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
           src="./assets/aistudio/image_search_1796637193396_c0581327.jpg"
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-30 mix-blend-luminosity"
+          className="w-full h-full object-cover object-center opacity-20 mix-blend-luminosity"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#060B16]/75 via-[#070E1E]/65 to-[#040710]/90" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#09090B]/80 via-[#0C0C0F]/70 to-[#060608]/92" />
       </div>
 
-      <div className="relative w-full max-w-md rounded-3xl futuristic-surface border border-sky-300/25 p-5 sm:p-6">
+      <div className="relative w-full max-w-md rounded-3xl futuristic-surface border border-[#EAE1D0]/25 p-5 sm:p-6">
         <div className="flex items-center gap-3.5">
           <img
             src="./pwa-192x192.png"
             alt="RajanTigri"
-            className="w-14 h-14 rounded-2xl border border-sky-300/35 shadow-[0_0_20px_rgba(56,189,248,0.2)] shrink-0"
+            className="w-14 h-14 rounded-2xl border border-[#EAE1D0]/30 shadow-lg shrink-0"
           />
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#C8BFA8]">
               Nine Men&apos;s Morris
             </div>
             <h2
               id="entry-choice-title"
-              className="font-display text-2xl font-extrabold text-[#F8FAFC] leading-tight"
+              className="font-display text-2xl font-extrabold text-[#F4EFE6] leading-tight"
             >
               RajanTigri
             </h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
+            <p className="text-xs text-[#B8B0A2] mt-0.5">
               By Rajan Kumar · Free Strategy Board Game
             </p>
           </div>
@@ -77,16 +77,16 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
             <button
               type="button"
               onClick={handleDownloadApp}
-              className="w-full text-left rounded-2xl border border-sky-400/60 bg-sky-400/14 hover:bg-sky-400/22 active:scale-[0.99] p-4 transition-all flex items-center gap-3.5 min-h-[76px] shadow-[inset_0_1px_0_rgba(186,230,253,0.2)]"
+              className="w-full text-left rounded-2xl border border-[#EAE1D0]/45 bg-[#F4EFE6]/12 hover:bg-[#F4EFE6]/18 active:scale-[0.99] p-4 transition-all flex items-center gap-3.5 min-h-[76px]"
             >
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-300 text-[#050C18] flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(56,189,248,0.3)]">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#F6F1E7] to-[#E5DAC5] text-[#111114] flex items-center justify-center shrink-0">
                 <Download className="w-6 h-6" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="font-display font-bold text-base sm:text-lg text-[#F1F5F9]">
+                <div className="font-display font-bold text-base sm:text-lg text-[#F4EFE6]">
                   1. Download App
                 </div>
-                <p className="text-xs sm:text-sm text-[#CBD5E1]/85 mt-0.5">
+                <p className="text-xs sm:text-sm text-[#D6CEC0] mt-0.5">
                   Install RajanTigri on your phone home screen
                 </p>
               </div>
@@ -99,24 +99,24 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
             onClick={onPlayOnline}
             className={`w-full text-left rounded-2xl border p-4 transition-all flex items-center gap-3.5 min-h-[76px] active:scale-[0.99] ${
               canShowDownload
-                ? 'border-sky-300/20 bg-[#081021]/85 hover:bg-sky-400/10 hover:border-sky-300/40'
-                : 'border-sky-400/60 bg-sky-400/14 hover:bg-sky-400/22 shadow-[inset_0_1px_0_rgba(186,230,253,0.2)]'
+                ? 'border-[#EAE1D0]/20 bg-[#0E0E12]/90 hover:bg-[#1A1A20] hover:border-[#EAE1D0]/35'
+                : 'border-[#EAE1D0]/45 bg-[#F4EFE6]/12 hover:bg-[#F4EFE6]/18'
             }`}
           >
             <div
               className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
                 canShowDownload
-                  ? 'bg-sky-400/12 text-sky-300 border border-sky-300/25'
-                  : 'bg-gradient-to-br from-sky-400 to-cyan-300 text-[#050C18] shadow-[0_4px_14px_rgba(56,189,248,0.3)]'
+                  ? 'bg-[#F4EFE6]/12 text-[#F4EFE6] border border-[#EAE1D0]/25'
+                  : 'bg-gradient-to-br from-[#F6F1E7] to-[#E5DAC5] text-[#111114]'
               }`}
             >
               <Globe className="w-6 h-6" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="font-display font-bold text-base sm:text-lg text-[#F1F5F9]">
+              <div className="font-display font-bold text-base sm:text-lg text-[#F4EFE6]">
                 {canShowDownload ? '2. Play Online' : 'Play Online'}
               </div>
-              <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
+              <p className="text-xs sm:text-sm text-[#B8B0A2] mt-0.5">
                 Play vs Computer, 2 Players, or Friends Online
               </p>
             </div>
@@ -132,7 +132,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
           onClick={() => setShowInstallGuide(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl futuristic-surface border border-sky-300/25 p-5"
+            className="w-full max-w-sm rounded-2xl futuristic-surface border border-[#EAE1D0]/25 p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">

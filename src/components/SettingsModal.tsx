@@ -67,19 +67,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
       <div
-        className="fixed inset-0 bg-[#040812]/80 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/80 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
 
       <div
-        className="relative w-full max-w-md rounded-3xl futuristic-surface border border-sky-300/25 p-5 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-5"
+        className="relative w-full max-w-md rounded-3xl futuristic-surface border border-[#EAE1D0]/25 p-5 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

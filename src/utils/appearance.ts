@@ -7,6 +7,7 @@ export type PieceColorId =
   | 'cyan';
 
 export type AppThemeId =
+  | 'classic'
   | 'obsidian'
   | 'emerald'
   | 'solar'
@@ -46,7 +47,7 @@ export const PIECE_COLORS: Record<PieceColorId, PieceColorSpec> = {
     emblemLight: '#FFF1F2',
     emblemMid: '#FB7185',
     hudBorderActive: 'border-rose-400/75',
-    hudBgActive: 'from-[#241322] to-[#111326]',
+    hudBgActive: 'from-[#26141A] to-[#141418]',
     hudTextActive: 'text-rose-300',
     barGradient: 'from-rose-500 to-rose-400',
     barBoardClass: 'bg-rose-500/35 border-rose-400/55',
@@ -64,7 +65,7 @@ export const PIECE_COLORS: Record<PieceColorId, PieceColorSpec> = {
     emblemLight: '#F0F9FF',
     emblemMid: '#7DD3FC',
     hudBorderActive: 'border-sky-400/75',
-    hudBgActive: 'from-[#10203A] to-[#0B1325]',
+    hudBgActive: 'from-[#132030] to-[#141418]',
     hudTextActive: 'text-sky-300',
     barGradient: 'from-sky-500 to-cyan-400',
     barBoardClass: 'bg-sky-500/35 border-sky-400/55',
@@ -82,7 +83,7 @@ export const PIECE_COLORS: Record<PieceColorId, PieceColorSpec> = {
     emblemLight: '#ECFDF5',
     emblemMid: '#6EE7B7',
     hudBorderActive: 'border-emerald-400/75',
-    hudBgActive: 'from-[#0D2821] to-[#09151B]',
+    hudBgActive: 'from-[#102620] to-[#141418]',
     hudTextActive: 'text-emerald-300',
     barGradient: 'from-emerald-500 to-teal-400',
     barBoardClass: 'bg-emerald-500/35 border-emerald-400/55',
@@ -100,7 +101,7 @@ export const PIECE_COLORS: Record<PieceColorId, PieceColorSpec> = {
     emblemLight: '#FFFBEB',
     emblemMid: '#FCD34D',
     hudBorderActive: 'border-amber-400/75',
-    hudBgActive: 'from-[#281C0E] to-[#121322]',
+    hudBgActive: 'from-[#281E10] to-[#141418]',
     hudTextActive: 'text-amber-300',
     barGradient: 'from-amber-500 to-yellow-400',
     barBoardClass: 'bg-amber-500/35 border-amber-400/55',
@@ -118,7 +119,7 @@ export const PIECE_COLORS: Record<PieceColorId, PieceColorSpec> = {
     emblemLight: '#FAF5FF',
     emblemMid: '#D8B4FE',
     hudBorderActive: 'border-purple-400/75',
-    hudBgActive: 'from-[#211338] to-[#101226]',
+    hudBgActive: 'from-[#211530] to-[#141418]',
     hudTextActive: 'text-purple-300',
     barGradient: 'from-purple-500 to-fuchsia-400',
     barBoardClass: 'bg-purple-500/35 border-purple-400/55',
@@ -136,7 +137,7 @@ export const PIECE_COLORS: Record<PieceColorId, PieceColorSpec> = {
     emblemLight: '#ECFEFF',
     emblemMid: '#67E8F9',
     hudBorderActive: 'border-cyan-400/75',
-    hudBgActive: 'from-[#0D2533] to-[#091423]',
+    hudBgActive: 'from-[#10242E] to-[#141418]',
     hudTextActive: 'text-cyan-300',
     barGradient: 'from-cyan-500 to-sky-300',
     barBoardClass: 'bg-cyan-500/35 border-cyan-400/55',
@@ -147,6 +148,7 @@ export interface AppThemeSpec {
   id: AppThemeId;
   name: string;
   subtitle: string;
+  isLightBoard: boolean;
   previewBg: string;
   previewAccent: string;
   arenaBgStyle: string;
@@ -171,10 +173,41 @@ export interface AppThemeSpec {
 }
 
 export const APP_THEMES: Record<AppThemeId, AppThemeSpec> = {
+  classic: {
+    id: 'classic',
+    name: 'Black & Cream',
+    subtitle: 'Original Classic',
+    isLightBoard: true,
+    previewBg: '#F4EFE6',
+    previewAccent: '#18181B',
+    arenaBgStyle:
+      'radial-gradient(circle at 50% 35%, rgba(244, 239, 230, 0.08) 0%, rgba(244, 239, 230, 0.02) 45%, transparent 72%), linear-gradient(180deg, #121215 0%, #0A0A0D 60%, #060608 100%)',
+    frameClass:
+      'from-[#26262B] via-[#17171B] to-[#0D0D10] border-[#EAE1D0]/25',
+    fieldBorderClass: 'border-[#CFC3AE] bg-[#EDE4D3]',
+    boardSurfaceCenter: '#F6F1E7',
+    boardSurfaceMid: '#ECE3D2',
+    boardSurfaceEdge: '#DFD4BE',
+    boardGridAccent: '#7C7262',
+    conduitStart: '#18181B',
+    conduitMid: '#27272A',
+    conduitEnd: '#121215',
+    grooveColor: '#CEC2AD',
+    socketFill: '#DFD4BE',
+    socketStroke: '#18181B',
+    socketPin: '#3F3F46',
+    accentHex: '#F4EFE6',
+    accentTextClass: 'text-[#F4EFE6]',
+    accentBorderClass: 'border-[#EAE1D0]/30',
+    accentBgClass: 'bg-[#F4EFE6]/12',
+    ctaButtonClass:
+      'from-[#F6F1E7] to-[#E5DAC5] text-[#111114] hover:from-[#FAF7F0] hover:to-[#EDE4D2]',
+  },
   obsidian: {
     id: 'obsidian',
     name: 'Cyber Obsidian',
     subtitle: 'Titanium & Sky',
+    isLightBoard: false,
     previewBg: '#0B1325',
     previewAccent: '#38BDF8',
     arenaBgStyle:
@@ -204,6 +237,7 @@ export const APP_THEMES: Record<AppThemeId, AppThemeSpec> = {
     id: 'emerald',
     name: 'Emerald Matrix',
     subtitle: 'Jade Carbon',
+    isLightBoard: false,
     previewBg: '#061A16',
     previewAccent: '#34D399',
     arenaBgStyle:
@@ -233,6 +267,7 @@ export const APP_THEMES: Record<AppThemeId, AppThemeSpec> = {
     id: 'solar',
     name: 'Solar Forge',
     subtitle: 'Bronze & Amber',
+    isLightBoard: false,
     previewBg: '#1C140C',
     previewAccent: '#FBBF24',
     arenaBgStyle:
@@ -262,6 +297,7 @@ export const APP_THEMES: Record<AppThemeId, AppThemeSpec> = {
     id: 'nebula',
     name: 'Royal Nebula',
     subtitle: 'Indigo & Violet',
+    isLightBoard: false,
     previewBg: '#16102B',
     previewAccent: '#C084FC',
     arenaBgStyle:
@@ -291,6 +327,7 @@ export const APP_THEMES: Record<AppThemeId, AppThemeSpec> = {
     id: 'arctic',
     name: 'Arctic Alloy',
     subtitle: 'Bright Ice Plate',
+    isLightBoard: true,
     previewBg: '#CBD5E1',
     previewAccent: '#0284C7',
     arenaBgStyle:
@@ -324,10 +361,10 @@ export interface AppearanceSettings {
   p2Color: PieceColorId;
 }
 
-const STORAGE_KEY = 'rajantigri_appearance_v1';
+const STORAGE_KEY = 'rajantigri_appearance_v2';
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
-  themeId: 'obsidian',
+  themeId: 'classic',
   p1Color: 'ruby',
   p2Color: 'sapphire',
 };
@@ -340,7 +377,7 @@ export function loadAppearanceSettings(): AppearanceSettings {
     const themeId: AppThemeId =
       parsed.themeId && parsed.themeId in APP_THEMES
         ? parsed.themeId
-        : 'obsidian';
+        : 'classic';
     const p1Color: PieceColorId =
       parsed.p1Color && parsed.p1Color in PIECE_COLORS
         ? parsed.p1Color

@@ -241,7 +241,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
     return (
       <li
         key={player.uid}
-        className="rounded-xl border border-sky-300/15 bg-[#0A1324]/90 px-3 py-2.5 flex items-center justify-between gap-2.5 shadow-[inset_0_1px_0_rgba(186,230,253,0.08)]"
+        className="rounded-xl border border-[#EAE1D0]/15 bg-[#121216]/95 px-3 py-2.5 flex items-center justify-between gap-2.5"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           {player.photoUrl ? (
@@ -249,10 +249,10 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
               src={player.photoUrl}
               alt=""
               referrerPolicy="no-referrer"
-              className="w-9 h-9 rounded-full object-cover border border-sky-300/30 shrink-0"
+              className="w-9 h-9 rounded-full object-cover border border-[#EAE1D0]/25 shrink-0"
             />
           ) : (
-            <div className="w-9 h-9 rounded-full bg-sky-400/15 border border-sky-400/40 flex items-center justify-center text-xs font-bold text-sky-200 shrink-0">
+            <div className="w-9 h-9 rounded-full bg-[#F4EFE6]/15 border border-[#EAE1D0]/30 flex items-center justify-center text-xs font-bold text-[#F4EFE6] shrink-0">
               {player.displayName.charAt(0).toUpperCase()}
             </div>
           )}
@@ -306,7 +306,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
             type="button"
             disabled={busyAction === `invite_${player.uid}`}
             onClick={() => void handleSendPlayerRequest(player)}
-            className="min-h-[38px] px-3 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-xs hover:from-sky-300 hover:to-cyan-200 disabled:opacity-60 flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_4px_12px_rgba(56,189,248,0.22)]"
+            className="min-h-[38px] px-3 rounded-xl bg-gradient-to-r from-[#F6F1E7] to-[#E5DAC5] text-[#111114] font-bold text-xs hover:from-[#FAF7F0] hover:to-[#EDE4D2] disabled:opacity-60 flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>
@@ -326,24 +326,24 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
       aria-labelledby="online-friends-title"
     >
       <div
-        className="fixed inset-0 bg-[#040812]/80 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/80 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
 
       <div
-        className="relative w-full max-w-md rounded-3xl futuristic-surface border border-sky-300/25 p-5 sm:p-6 max-h-[90dvh] overflow-y-auto"
+        className="relative w-full max-w-md rounded-3xl futuristic-surface border border-[#EAE1D0]/25 p-5 sm:p-6 max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#C8BFA8] flex items-center gap-1.5">
               <Wifi className="w-3.5 h-3.5" />
-              <span>Friends Online &amp; Live Mic</span>
+              <span>Friends Online</span>
             </div>
             <h2
               id="online-friends-title"
-              className="mt-1 font-display text-xl sm:text-2xl font-extrabold text-[#F8FAFC]"
+              className="mt-1 font-display text-xl sm:text-2xl font-extrabold text-[#F4EFE6]"
             >
               Play with Your Friends Online
             </h2>
@@ -351,7 +351,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] -mr-1 -mt-1 flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-white hover:bg-sky-400/10 transition-colors"
+            className="min-h-[44px] min-w-[44px] -mr-1 -mt-1 flex items-center justify-center rounded-xl text-[#B8B0A2] hover:text-white hover:bg-white/10 transition-colors"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -397,12 +397,12 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
 
         {/* Step 1: Name Login Form */}
         {needsNameLogin && (
-          <div className="mt-5 rounded-2xl border border-sky-300/15 bg-[#070E1D]/85 p-4 space-y-3.5">
+          <div className="mt-5 rounded-2xl border border-[#EAE1D0]/15 bg-[#0E0E12]/90 p-4 space-y-3.5">
             <form onSubmit={handleNameLoginSubmit} className="space-y-3">
               <div>
                 <label
                   htmlFor="online-login-name"
-                  className="block text-xs font-semibold text-[#CBD5E1] mb-1.5"
+                  className="block text-xs font-semibold text-[#EAE1D0] mb-1.5"
                 >
                   Login karne ke liye Apna Naam Dalein
                 </label>
@@ -414,13 +414,13 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                   value={loginNameInput}
                   onChange={(e) => setLoginNameInput(e.target.value)}
                   placeholder="Apna naam likhein (e.g. Rajan)"
-                  className="w-full min-h-[46px] rounded-xl bg-[#0B1325] border border-sky-300/20 px-3.5 text-sm text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-sky-400"
+                  className="w-full min-h-[46px] rounded-xl bg-[#16161B] border border-[#EAE1D0]/20 px-3.5 text-sm text-[#F4EFE6] placeholder-[#8C8476] focus:outline-none focus:border-[#F4EFE6]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busyAction === 'namelogin'}
-                className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-sm sm:text-base hover:from-sky-300 hover:to-cyan-200 disabled:opacity-60 transition-all flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(56,189,248,0.25)]"
+                className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#F6F1E7] to-[#E5DAC5] text-[#111114] font-bold text-sm sm:text-base hover:from-[#FAF7F0] hover:to-[#EDE4D2] disabled:opacity-60 transition-all flex items-center justify-center gap-2"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>
@@ -538,17 +538,17 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                       className="rounded-2xl border border-cyan-400/50 bg-cyan-400/12 p-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-[#F1F5F9] truncate">
+                        <div className="text-sm font-bold text-[#F4EFE6] truncate">
                           Match vs {opponentName}
                         </div>
-                        <div className="text-xs text-cyan-200/80">
-                          Tap Resume to play &amp; talk on mic
+                        <div className="text-xs text-[#C8BFA8]">
+                          Tap Resume to play
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => onJoinMatch(m.id)}
-                        className="min-h-[40px] px-3.5 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 whitespace-nowrap shrink-0"
+                        className="min-h-[40px] px-3.5 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs hover:bg-[#EAE1D0] whitespace-nowrap shrink-0"
                       >
                         Resume
                       </button>
@@ -561,19 +561,19 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
             {/* Incoming Friend Requests */}
             {incomingRequests.length > 0 && (
               <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#C8BFA8]">
                   Incoming Requests ({incomingRequests.length})
                 </div>
                 {incomingRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="rounded-2xl border border-cyan-400/45 bg-[#091020]/90 p-3.5 flex items-center justify-between gap-2.5"
+                    className="rounded-2xl border border-[#EAE1D0]/30 bg-[#0E0E12]/90 p-3.5 flex items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#F1F5F9] truncate">
+                      <div className="text-sm font-bold text-[#F4EFE6] truncate">
                         {req.fromName}
                       </div>
-                      <div className="text-xs text-[#94A3B8]">
+                      <div className="text-xs text-[#B8B0A2]">
                         Invited you to play RajanTigri
                       </div>
                     </div>
@@ -596,7 +596,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                             setBusyAction(null);
                           }
                         }}
-                        className="min-h-[40px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 flex items-center gap-1 whitespace-nowrap"
+                        className="min-h-[40px] px-3 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs hover:bg-[#EAE1D0] flex items-center gap-1 whitespace-nowrap"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Accept</span>
@@ -612,7 +612,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                             setBusyAction(null);
                           }
                         }}
-                        className="min-h-[40px] px-2.5 rounded-xl bg-white/5 text-[#CBD5E1] text-xs font-medium border border-white/10 hover:bg-white/10 whitespace-nowrap"
+                        className="min-h-[40px] px-2.5 rounded-xl bg-white/5 text-[#EAE1D0] text-xs font-medium border border-white/10 hover:bg-white/10 whitespace-nowrap"
                       >
                         Decline
                       </button>
@@ -623,10 +623,10 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
             )}
 
             {/* Contacts First + All Other App Players Directory */}
-            <div className="rounded-2xl border border-sky-300/15 bg-[#070E1D]/85 p-4 space-y-3">
+            <div className="rounded-2xl border border-[#EAE1D0]/15 bg-[#0E0E12]/90 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-sm font-bold text-[#F1F5F9] flex items-center gap-1.5 whitespace-nowrap">
-                  <Users className="w-4 h-4 text-sky-300 shrink-0" />
+                <div className="text-sm font-bold text-[#F4EFE6] flex items-center gap-1.5 whitespace-nowrap">
+                  <Users className="w-4 h-4 text-[#EAE1D0] shrink-0" />
                   <span>
                     App Players ({contactPlayers.length + otherPlayers.length})
                   </span>
@@ -634,7 +634,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleShareLink()}
-                  className="min-h-[34px] px-3 rounded-lg bg-sky-400/15 border border-sky-400/35 text-sky-200 text-xs font-semibold hover:bg-sky-400/25 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="min-h-[34px] px-3 rounded-lg bg-[#F4EFE6]/12 border border-[#EAE1D0]/25 text-[#F4EFE6] text-xs font-semibold hover:bg-[#F4EFE6]/20 flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <Share2 className="w-3.5 h-3.5" />
                   <span>Share Link</span>

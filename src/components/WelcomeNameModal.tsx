@@ -52,22 +52,22 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
       aria-labelledby="welcome-name-title"
     >
       <div
-        className="fixed inset-0 bg-[#040812]/90 backdrop-blur-md"
+        className="fixed inset-0 bg-black/88 backdrop-blur-md"
         aria-hidden="true"
       />
 
-      <div className="relative w-full max-w-md rounded-3xl futuristic-surface border border-sky-300/25 p-6 space-y-4">
+      <div className="relative w-full max-w-md rounded-3xl futuristic-surface border border-[#EAE1D0]/25 p-6 space-y-4">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#C8BFA8]">
             RajanTigri · Welcome
           </div>
           <h2
             id="welcome-name-title"
-            className="mt-1 font-display text-2xl font-extrabold text-[#F8FAFC]"
+            className="mt-1 font-display text-2xl font-extrabold text-[#F4EFE6]"
           >
             Apna Naam Dalein
           </h2>
-          <p className="mt-1.5 text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
+          <p className="mt-1.5 text-xs sm:text-sm text-[#B8B0A2] leading-relaxed">
             App kholne ke liye pehle apna naam dalein. Aapka naam friends ki
             online list me dikhega taki dost aapko khelne ki request bhej sakein.
           </p>
@@ -83,7 +83,7 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
           <div>
             <label
               htmlFor="welcome-player-name"
-              className="block text-xs font-semibold text-[#CBD5E1] mb-1.5"
+              className="block text-xs font-semibold text-[#EAE1D0] mb-1.5"
             >
               Your Name
             </label>
@@ -96,14 +96,14 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Apna naam likhein (e.g. Rajan)"
-              className="w-full min-h-[48px] rounded-xl bg-[#070E1D] border border-sky-300/20 px-4 text-base text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-sky-400"
+              className="w-full min-h-[48px] rounded-xl bg-[#16161B] border border-[#EAE1D0]/20 px-4 text-base text-[#F4EFE6] placeholder-[#8C8476] focus:outline-none focus:border-[#F4EFE6]"
             />
           </div>
 
           <button
             type="submit"
             disabled={busy}
-            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-sm sm:text-base hover:from-sky-300 hover:to-cyan-200 disabled:opacity-60 transition-all flex items-center justify-center gap-2 shadow-[0_6px_22px_rgba(56,189,248,0.28)]"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#F6F1E7] to-[#E5DAC5] text-[#111114] font-bold text-sm sm:text-base hover:from-[#FAF7F0] hover:to-[#EDE4D2] disabled:opacity-60 transition-all flex items-center justify-center gap-2"
           >
             <UserCheck className="w-4 h-4" />
             <span>{busy ? 'Saving...' : 'Continue to RajanTigri'}</span>

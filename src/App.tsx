@@ -11,7 +11,6 @@ import {
   BookOpen,
   Check,
   RotateCcw,
-  Settings,
   SlidersHorizontal,
   Users,
   Volume2,
@@ -22,7 +21,6 @@ import { Board } from './components/Board';
 import { EntryChoiceModal } from './components/EntryChoiceModal';
 import { ModeSetupModal } from './components/ModeSetupModal';
 import { OnlineFriendsModal } from './components/OnlineFriendsModal';
-import { OnlineVoiceBar } from './components/OnlineVoiceBar';
 import { PlayerHud } from './components/PlayerHud';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { RulesModal } from './components/RulesModal';
@@ -43,7 +41,6 @@ import {
   isThreePieceCompletedLineState,
 } from './engine/morris';
 import { auth, googleProvider } from './firebase';
-import { useOnlineVoice } from './hooks/useOnlineVoice';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
   MatchRequest,
@@ -398,20 +395,6 @@ export default function App() {
     if (activeOnlineMatch.player2Uid === authUser.uid) return 2;
     return null;
   }, [isOnlineMatchActive, activeOnlineMatch, authUser]);
-
-  const onlineFriendName = useMemo(() => {
-    if (!isOnlineMatchActive || !activeOnlineMatch || !localOnlinePlayer) {
-      return 'Friend';
-    }
-    return localOnlinePlayer === 1
-      ? activeOnlineMatch.player2Name
-      : activeOnlineMatch.player1Name;
-  }, [isOnlineMatchActive, activeOnlineMatch, localOnlinePlayer]);
-
-  const onlineVoice = useOnlineVoice(
-    isOnlineMatchActive ? activeOnlineMatch : null,
-    authUser?.uid ?? null
-  );
 
   const welcomeNameOpen = !showSplash && !hasEnteredNameV2;
 
@@ -804,10 +787,10 @@ export default function App() {
   const p2PieceSpec = PIECE_COLORS[appearance.p2Color];
 
   return (
-    <div className="relative min-h-dvh flex flex-col text-[#F1F5F9] selection:bg-cyan-400/30">
+    <div className="relative min-h-dvh flex flex-col text-[#F4EFE6] selection:bg-[#EAE1D0]/30">
       {showSplash && <SplashScreen />}
 
-      {/* Futuristic Tactical Arena Backdrop + Theme Overlay */}
+      {/* Matte Black & Warm Cream Arena Backdrop + Theme Overlay */}
       <div
         className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
         style={{ background: activeTheme.arenaBgStyle }}
@@ -817,13 +800,13 @@ export default function App() {
           src="./assets/aistudio/image_search_1796593395064_a3ac4666.jpg"
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-20 mix-blend-luminosity"
+          className="w-full h-full object-cover object-center opacity-15 mix-blend-luminosity"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#060B16]/75 via-[#070E1E]/65 to-[#040710]/85" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#09090B]/70 via-[#0C0C0F]/60 to-[#060608]/85" />
       </div>
 
-      {/* Sleek Obsidian-Titanium Header Bar */}
-      <header className="w-full border-b border-white/15 bg-[#080F1E]/88 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+      {/* Sleek Matte Black & Cream Header Bar */}
+      <header className="w-full border-b border-[#EAE1D0]/15 bg-[#0D0D10]/90 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
         <div className="max-w-5xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
           <div className="flex items-baseline gap-2.5 min-w-0">
             <h1
@@ -831,7 +814,7 @@ export default function App() {
             >
               RajanTigri
             </h1>
-            <span className="hidden sm:inline text-xs text-[#94A3B8] whitespace-nowrap">
+            <span className="hidden sm:inline text-xs text-[#B8B0A2] whitespace-nowrap">
               {modeSubtitle}
             </span>
           </div>
@@ -840,7 +823,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleToggleSound}
-              className="min-h-[40px] min-w-[36px] sm:min-h-[42px] sm:min-w-[42px] px-1 rounded-xl text-[#CBD5E1] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
+              className="min-h-[40px] min-w-[36px] sm:min-h-[42px] sm:min-w-[42px] px-1 rounded-xl text-[#D6CFC2] hover:text-[#F4EFE6] hover:bg-[#EAE1D0]/10 transition-colors flex items-center justify-center"
               aria-label={
                 soundEnabled ? 'Mute sound effects' : 'Enable sound effects'
               }
@@ -866,7 +849,7 @@ export default function App() {
               <span className="hidden sm:inline">Friends Online</span>
               <span className="sm:hidden">Online</span>
               {incomingRequests.length > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-sky-400 text-[#050C18] font-mono-num">
+                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[#F4EFE6] text-[#111114] font-mono-num">
                   {incomingRequests.length}
                 </span>
               )}
@@ -877,7 +860,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
-              className="min-h-[40px] min-w-[36px] sm:min-h-[42px] sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#CBD5E1] hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] min-w-[36px] sm:min-h-[42px] sm:px-3 rounded-xl text-xs sm:text-sm font-medium text-[#D6CFC2] hover:text-[#F4EFE6] hover:bg-[#EAE1D0]/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
               aria-label="Rules"
               title="Rules"
             >
@@ -901,21 +884,6 @@ export default function App() {
                     : 'Restart'}
               </span>
             </button>
-
-            {/* Top-right Corner Settings Button (Gotti Colours & Themes) */}
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.unlock();
-                soundEngine.play('select');
-                setSettingsOpen(true);
-              }}
-              className="min-h-[40px] min-w-[40px] sm:min-h-[42px] sm:min-w-[42px] rounded-xl text-[#CBD5E1] hover:text-white bg-white/5 hover:bg-white/12 border border-white/15 transition-colors flex items-center justify-center shrink-0"
-              aria-label="Settings: Gotti Colour & Themes"
-              title="Settings"
-            >
-              <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
-            </button>
           </div>
         </div>
       </header>
@@ -923,14 +891,14 @@ export default function App() {
       {/* New App Update Banner for Already-Installed PWAs */}
       {swUpdateReady && !showSplash && (
         <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2.5">
-          <div className="rounded-2xl border border-emerald-400/50 bg-[#0E1629]/95 px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3">
-            <div className="text-xs sm:text-sm font-semibold text-emerald-200 truncate">
+          <div className="rounded-2xl border border-[#EAE1D0]/35 bg-[#141418]/95 px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm font-semibold text-[#F4EFE6] truncate">
               Naya update available hai — latest features ke liye update karein.
             </div>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="min-h-[36px] px-3.5 rounded-xl bg-emerald-400 text-[#051812] font-bold text-xs hover:bg-emerald-300 whitespace-nowrap shrink-0"
+              className="min-h-[36px] px-3.5 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs hover:bg-[#FAF7F0] whitespace-nowrap shrink-0"
             >
               Update Now
             </button>
@@ -941,9 +909,9 @@ export default function App() {
       {/* Incoming Online Game Request Banner */}
       {showFloatingInviteBanner && (
         <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2.5">
-          <div className="rounded-2xl border border-cyan-400/50 bg-[#0E1629]/95 px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3">
+          <div className="rounded-2xl border border-[#EAE1D0]/35 bg-[#141418]/95 px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-bold text-[#F1F5F9] truncate">
+              <div className="text-xs sm:text-sm font-bold text-[#F4EFE6] truncate">
                 {incomingRequests[0].fromName} wants to play RajanTigri with you!
               </div>
             </div>
@@ -954,7 +922,7 @@ export default function App() {
                   const matchId = await acceptFriendInvite(incomingRequests[0]);
                   enterOnlineMatch(matchId);
                 }}
-                className="min-h-[36px] px-3 rounded-xl bg-cyan-400 text-[#07101F] font-bold text-xs hover:bg-cyan-300 flex items-center gap-1 whitespace-nowrap"
+                className="min-h-[36px] px-3 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs hover:bg-[#FAF7F0] flex items-center gap-1 whitespace-nowrap"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Accept</span>
@@ -962,7 +930,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void declineFriendInvite(incomingRequests[0].id)}
-                className="min-h-[36px] px-2.5 rounded-xl bg-white/5 text-xs text-[#CBD5E1] border border-white/10 hover:bg-white/10 whitespace-nowrap"
+                className="min-h-[36px] px-2.5 rounded-xl bg-[#1E1E24] text-xs text-[#D6CFC2] border border-[#EAE1D0]/15 hover:bg-[#282830] whitespace-nowrap"
               >
                 Decline
               </button>
@@ -973,14 +941,6 @@ export default function App() {
 
       {/* Main Playable Arena */}
       <main className="flex-1 w-full max-w-5xl mx-auto px-3 py-2.5 sm:px-6 sm:py-6 flex flex-col justify-center">
-        {isOnlineMatchActive && (
-          <audio
-            ref={onlineVoice.remoteAudioRef}
-            autoPlay
-            playsInline
-            className="hidden"
-          />
-        )}
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,540px)_minmax(300px,360px)] gap-2.5 sm:gap-5 lg:gap-8 items-center lg:items-start justify-center">
           {/* Mobile Top HUD (Player 2 / Computer / Remote P2) */}
           <div className="lg:hidden">
@@ -1005,8 +965,8 @@ export default function App() {
           </div>
 
           {/* Mobile Turn Prompt Strip */}
-          <div className="lg:hidden px-3.5 py-2.5 rounded-xl futuristic-surface border border-white/15 flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#E2E8F0] truncate">
+          <div className="lg:hidden px-3.5 py-2.5 rounded-xl futuristic-surface border border-[#EAE1D0]/18 flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#F4EFE6] truncate">
               {turnGuidance}
             </p>
             <span
@@ -1040,18 +1000,11 @@ export default function App() {
               isWinner={displayState.winner === 1}
             />
 
-            {isOnlineMatchActive && (
-              <OnlineVoiceBar
-                friendName={onlineFriendName}
-                voice={onlineVoice}
-              />
-            )}
-
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={handleOpenModeSetup}
-                className="min-h-[44px] rounded-xl border border-white/15 futuristic-surface text-xs font-semibold text-[#E2E8F0] hover:border-white/30 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-[#EAE1D0]/20 futuristic-surface text-xs font-semibold text-[#F4EFE6] hover:border-[#EAE1D0]/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
               >
                 <SlidersHorizontal
                   className={`w-4 h-4 ${activeTheme.accentTextClass}`}
@@ -1102,7 +1055,7 @@ export default function App() {
             />
 
             {/* Turn & Phase Prompt Card */}
-            <div className="rounded-2xl border border-white/15 futuristic-surface p-4 space-y-2">
+            <div className="rounded-2xl border border-[#EAE1D0]/18 futuristic-surface p-4 space-y-2">
               <div
                 className={`flex items-center justify-between text-xs ${activeTheme.accentTextClass}`}
               >
@@ -1111,17 +1064,10 @@ export default function App() {
                   Move {displayState.moveCount}
                 </span>
               </div>
-              <p className="text-sm font-medium text-[#F1F5F9] leading-snug">
+              <p className="text-sm font-medium text-[#F4EFE6] leading-snug">
                 {turnGuidance}
               </p>
             </div>
-
-            {isOnlineMatchActive && (
-              <OnlineVoiceBar
-                friendName={onlineFriendName}
-                voice={onlineVoice}
-              />
-            )}
 
             <PlayerHud
               player={1}
@@ -1141,16 +1087,18 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleOpenModeSetup}
-                className="min-h-[44px] rounded-xl border border-sky-300/20 futuristic-surface text-sm font-semibold text-[#E2E8F0] hover:border-sky-300/40 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
+                className="min-h-[44px] rounded-xl border border-[#EAE1D0]/20 futuristic-surface text-sm font-semibold text-[#F4EFE6] hover:border-[#EAE1D0]/40 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3"
               >
-                <SlidersHorizontal className="w-4 h-4 text-sky-300" />
+                <SlidersHorizontal
+                  className={`w-4 h-4 ${activeTheme.accentTextClass}`}
+                />
                 <span>Mode</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleRestart}
-                className="min-h-[44px] rounded-xl border border-sky-400/45 bg-sky-400/15 text-sm font-semibold text-sky-200 hover:bg-sky-400/25 transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3 shadow-[inset_0_1px_0_rgba(186,230,253,0.18)]"
+                className={`min-h-[44px] rounded-xl border text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap px-3 ${activeTheme.accentTextClass} ${activeTheme.accentBgClass} ${activeTheme.accentBorderClass}`}
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>
@@ -1165,9 +1113,9 @@ export default function App() {
             </div>
 
             {/* Recent Moves Log */}
-            <div className="rounded-2xl border border-sky-400/20 futuristic-surface p-4">
-              <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-2">
-                <span className="font-semibold text-[#CBD5E1]">
+            <div className="rounded-2xl border border-[#EAE1D0]/18 futuristic-surface p-4">
+              <div className="flex items-center justify-between text-xs text-[#B8B0A2] mb-2">
+                <span className="font-semibold text-[#F4EFE6]">
                   Recent Moves
                 </span>
                 <span className="font-mono-num">
@@ -1293,6 +1241,11 @@ export default function App() {
           setSetupOpen(false);
           setOnlineFriendsOpen(true);
         }}
+        onOpenSettings={() => {
+          soundEngine.unlock();
+          soundEngine.play('select');
+          setSettingsOpen(true);
+        }}
         onClose={() => setSetupOpen(false)}
       />
 
@@ -1364,20 +1317,20 @@ export default function App() {
           onClick={() => setLeaveConfirmOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl futuristic-surface border border-sky-300/25 p-5"
+            className="w-full max-w-sm rounded-2xl futuristic-surface border border-[#EAE1D0]/25 p-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-display text-lg font-bold text-[#F1F5F9]">
+            <h3 className="font-display text-lg font-bold text-[#F4EFE6]">
               Leave Online Match?
             </h3>
-            <p className="mt-2 text-sm text-[#94A3B8]">
+            <p className="mt-2 text-sm text-[#B8B0A2]">
               Agar aap abhi match chhodenge, to aapka dost jeet jayega.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setLeaveConfirmOpen(false)}
-                className="min-h-[44px] rounded-xl bg-white/10 text-[#F1F5F9] text-sm font-semibold hover:bg-white/15"
+                className="min-h-[44px] rounded-xl bg-[#1E1E24] text-[#F4EFE6] text-sm font-semibold hover:bg-[#282830]"
               >
                 Stay
               </button>

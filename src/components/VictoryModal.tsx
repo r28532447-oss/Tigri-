@@ -84,7 +84,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
       aria-modal="true"
       aria-labelledby="victory-modal-title"
     >
-      <div className="w-full max-w-sm rounded-3xl futuristic-surface border border-sky-300/25 p-6 text-center">
+      <div className="w-full max-w-sm rounded-3xl futuristic-surface border border-[#EAE1D0]/25 p-6 text-center">
         <div
           className="w-16 h-16 mx-auto rounded-full flex items-center justify-center border border-white/40 shadow-lg"
           style={{
@@ -96,31 +96,31 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
         <h2
           id="victory-modal-title"
-          className="mt-4 font-display text-2xl font-extrabold text-[#F8FAFC] text-balance"
+          className="mt-4 font-display text-2xl font-extrabold text-[#F4EFE6] text-balance"
         >
           {winnerHeading}
         </h2>
-        <p className="mt-1.5 text-sm text-[#94A3B8]">{reasonText}</p>
+        <p className="mt-1.5 text-sm text-[#B8B0A2]">{reasonText}</p>
 
         {/* Match stats */}
-        <div className="mt-5 grid grid-cols-3 gap-2 py-3 px-2 rounded-2xl bg-[#070E1D]/85 border border-sky-300/15">
+        <div className="mt-5 grid grid-cols-3 gap-2 py-3 px-2 rounded-2xl bg-[#0C0C0F]/90 border border-[#EAE1D0]/15">
           <div>
-            <div className="text-lg font-bold font-mono-num text-[#F1F5F9]">
+            <div className="text-lg font-bold font-mono-num text-[#F4EFE6]">
               {state.moveCount}
             </div>
-            <div className="text-[11px] text-[#94A3B8]">Moves</div>
+            <div className="text-[11px] text-[#B8B0A2]">Moves</div>
           </div>
-          <div className="border-x border-sky-300/10">
-            <div className="text-lg font-bold font-mono-num text-[#F1F5F9]">
+          <div className="border-x border-[#EAE1D0]/12">
+            <div className="text-lg font-bold font-mono-num text-[#F4EFE6]">
               {state.millsFormed[winner]}
             </div>
-            <div className="text-[11px] text-[#94A3B8]">Mills</div>
+            <div className="text-[11px] text-[#B8B0A2]">Mills</div>
           </div>
           <div>
-            <div className="text-lg font-bold font-mono-num text-[#F1F5F9]">
+            <div className="text-lg font-bold font-mono-num text-[#F4EFE6]">
               {state.captures[winner]}
             </div>
-            <div className="text-[11px] text-[#94A3B8]">Removed</div>
+            <div className="text-[11px] text-[#B8B0A2]">Removed</div>
           </div>
         </div>
 
@@ -137,7 +137,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <button
               type="button"
               onClick={onChangeMode}
-              className="min-h-[44px] rounded-xl bg-white/5 text-[#CBD5E1] font-medium text-xs sm:text-sm border border-sky-300/15 hover:bg-sky-400/10 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-2"
+              className="min-h-[44px] rounded-xl bg-[#1A1A20] text-[#F4EFE6] font-medium text-xs sm:text-sm border border-[#EAE1D0]/18 hover:bg-[#24242C] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap px-2"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Change Mode</span>
@@ -145,7 +145,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <button
               type="button"
               onClick={onInspectBoard}
-              className="min-h-[44px] rounded-xl bg-white/5 text-[#CBD5E1] font-medium text-xs sm:text-sm border border-sky-300/15 hover:bg-sky-400/10 transition-colors whitespace-nowrap px-2"
+              className="min-h-[44px] rounded-xl bg-[#1A1A20] text-[#F4EFE6] font-medium text-xs sm:text-sm border border-[#EAE1D0]/18 hover:bg-[#24242C] transition-colors whitespace-nowrap px-2"
             >
               View Board
             </button>

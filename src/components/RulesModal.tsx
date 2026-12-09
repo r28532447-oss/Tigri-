@@ -57,7 +57,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl futuristic-surface border border-sky-300/25 p-5 sm:p-6 max-h-[88dvh] overflow-y-auto"
+        className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl futuristic-surface border border-[#EAE1D0]/25 p-5 sm:p-6 max-h-[88dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile sheet drag handle */}
@@ -67,18 +67,18 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
           <div>
             <h2
               id="rules-modal-title"
-              className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC]"
+              className="font-display text-lg sm:text-xl font-bold text-[#F4EFE6]"
             >
               How to Play RajanTigri
             </h2>
-            <p className="text-xs text-sky-300 font-medium mt-0.5">
+            <p className="text-xs text-[#C8BFA8] font-medium mt-0.5">
               खेलने के नियम (English &amp; हिंदी)
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-white hover:bg-sky-400/10 transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#B8B0A2] hover:text-white hover:bg-white/10 transition-colors"
             aria-label="Close rules"
           >
             <X className="w-5 h-5" />
@@ -89,21 +89,21 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
           {RULES_LIST.map((rule) => (
             <div
               key={rule.num}
-              className="rounded-2xl border border-sky-300/15 bg-[#070E1D]/85 p-3.5 space-y-2"
+              className="rounded-2xl border border-[#EAE1D0]/15 bg-[#0E0E12]/90 p-3.5 space-y-2"
             >
               <div>
-                <h3 className="font-semibold text-[#F1F5F9]">
+                <h3 className="font-semibold text-[#F4EFE6]">
                   {rule.num}. {rule.enTitle}
                 </h3>
-                <p className="text-xs sm:text-sm text-[#94A3B8] mt-1">
+                <p className="text-xs sm:text-sm text-[#B8B0A2] mt-1">
                   {rule.enBody}
                 </p>
               </div>
               <div className="pt-2 border-t border-white/10">
-                <h4 className="font-semibold text-sky-300 text-xs sm:text-sm">
+                <h4 className="font-semibold text-[#EAE1D0] text-xs sm:text-sm">
                   {rule.num}. {rule.hiTitle}
                 </h4>
-                <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1">
+                <p className="text-xs sm:text-sm text-[#D6CEC0] mt-1">
                   {rule.hiBody}
                 </p>
               </div>
@@ -114,7 +114,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 w-full min-h-[48px] rounded-xl bg-gradient-to-r from-sky-400 to-cyan-300 text-[#050D1A] font-bold text-sm hover:from-sky-300 hover:to-cyan-200 transition-all shadow-[0_6px_22px_rgba(56,189,248,0.25)]"
+          className="mt-5 w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#F6F1E7] to-[#E5DAC5] text-[#111114] font-bold text-sm hover:from-[#FAF7F0] hover:to-[#EDE4D2] transition-all"
         >
           Back to Game · खेल पर वापस जाएं
         </button>

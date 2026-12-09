@@ -401,17 +401,17 @@ export const Board: React.FC<BoardProps> = ({
                       <circle
                         r="34"
                         fill="#FBBF24"
-                        fillOpacity="0.16"
-                        stroke="#FBBF24"
-                        strokeWidth="2.5"
+                        fillOpacity={theme.isLightBoard ? '0.26' : '0.16'}
+                        stroke={theme.isLightBoard ? '#B45309' : '#FBBF24'}
+                        strokeWidth="2.8"
                         strokeDasharray="14 6"
                       />
                       <circle
                         r="29.5"
                         fill="none"
-                        stroke="#FEF08A"
-                        strokeWidth="1.2"
-                        opacity="0.78"
+                        stroke={theme.isLightBoard ? '#D97706' : '#FEF08A'}
+                        strokeWidth="1.4"
+                        opacity="0.85"
                       />
                     </g>
                   )}
@@ -435,10 +435,10 @@ export const Board: React.FC<BoardProps> = ({
                     <circle
                       r="31.5"
                       fill="none"
-                      stroke={theme.boardGridAccent}
+                      stroke={theme.isLightBoard ? '#27272A' : theme.boardGridAccent}
                       strokeWidth="2"
                       strokeDasharray="10 4"
-                      opacity="0.7"
+                      opacity="0.72"
                     />
                   )}
 

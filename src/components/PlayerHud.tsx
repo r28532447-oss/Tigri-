@@ -56,10 +56,10 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
   }
 
   const activeSurface = isWinner
-    ? 'border-sky-400/75 bg-gradient-to-br from-[#0F233D] to-[#0A1428] shadow-[0_0_24px_rgba(56,189,248,0.18),inset_0_1px_0_rgba(186,230,253,0.22)]'
+    ? 'border-[#EAE1D0]/75 bg-gradient-to-br from-[#232220] to-[#111114] shadow-[0_0_24px_rgba(244,239,230,0.16),inset_0_1px_0_rgba(244,239,230,0.2)]'
     : isCurrentTurn
-      ? `${spec.hudBorderActive} bg-gradient-to-br ${spec.hudBgActive} shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]`
-      : 'border-slate-400/15 bg-[#0A1324]/90 opacity-85';
+      ? `${spec.hudBorderActive} bg-gradient-to-br ${spec.hudBgActive} shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]`
+      : 'border-[#EAE1D0]/15 bg-[#121216]/90 opacity-85';
 
   const gradId = `hudPieceGrad-${player}-${spec.id}`;
 
@@ -130,20 +130,20 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="font-display font-bold text-sm sm:text-base text-[#F1F5F9] whitespace-nowrap truncate">
+              <span className="font-display font-bold text-sm sm:text-base text-[#F4EFE6] whitespace-nowrap truncate">
                 {displayName}
               </span>
               {isComputer && (
                 <Bot
-                  className="w-3.5 h-3.5 text-sky-300 shrink-0"
+                  className="w-3.5 h-3.5 text-[#D6CFC2] shrink-0"
                   aria-hidden="true"
                 />
               )}
-              <span className="text-xs text-[#94A3B8] whitespace-nowrap shrink-0">
+              <span className="text-xs text-[#B8B0A2] whitespace-nowrap shrink-0">
                 {displaySub}
               </span>
             </div>
-            <div className="text-xs text-[#CBD5E1]/85 flex items-center gap-1.5 whitespace-nowrap">
+            <div className="text-xs text-[#D6CFC2]/85 flex items-center gap-1.5 whitespace-nowrap">
               <span className="font-mono-num">
                 {totalRemaining} {totalRemaining === 1 ? 'piece' : 'pieces'} left
               </span>
@@ -164,15 +164,15 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
           <div
             className={`text-xs sm:text-sm font-semibold whitespace-nowrap ${
               isWinner
-                ? 'text-sky-300'
+                ? 'text-[#F4EFE6]'
                 : isCurrentTurn
                   ? spec.hudTextActive
-                  : 'text-[#64748B]'
+                  : 'text-[#8C8476]'
             }`}
           >
             {turnLabel}
           </div>
-          <div className="text-[11px] text-[#94A3B8] font-mono-num whitespace-nowrap">
+          <div className="text-[11px] text-[#B8B0A2] font-mono-num whitespace-nowrap">
             {piecesInHand > 0
               ? `To place: ${piecesInHand}`
               : `Removed: ${captures}`}
@@ -196,7 +196,7 @@ export const PlayerHud: React.FC<PlayerHudProps> = ({
                   ? `bg-gradient-to-r ${spec.barGradient}`
                   : isOnBoard
                     ? `${spec.barBoardClass} border`
-                    : 'bg-slate-800/70 border border-white/5'
+                    : 'bg-[#1D1D22] border border-[#EAE1D0]/10'
               }`}
             />
           );
