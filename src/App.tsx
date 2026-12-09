@@ -1026,26 +1026,17 @@ export default function App() {
   const p2PieceSpec = PIECE_COLORS[appearance.p2Color];
 
   return (
-    <div className="relative min-h-dvh flex flex-col text-[#F4EFE6] selection:bg-[#EAE1D0]/30">
+    <div
+      className="relative min-h-dvh flex flex-col text-[#F4EFE6] selection:bg-[#EAE1D0]/30"
+      style={{
+        backgroundColor: '#09090B',
+        backgroundImage: activeTheme.arenaBgStyle,
+      }}
+    >
       {showSplash && <SplashScreen />}
 
-      {/* Matte Black & Warm Cream Arena Backdrop + Theme Overlay */}
-      <div
-        className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
-        style={{ background: activeTheme.arenaBgStyle }}
-        aria-hidden="true"
-      >
-        <img
-          src="./assets/aistudio/image_search_1796593395064_a3ac4666.jpg"
-          alt=""
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-10 grayscale"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#09090B]/70 via-[#0C0C0F]/60 to-[#060608]/85" />
-      </div>
-
       {/* Sleek Matte Black & Cream Header Bar */}
-      <header className="w-full border-b border-[#EAE1D0]/15 bg-[#0D0D10]/90 backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
+      <header className="w-full border-b border-[#EAE1D0]/15 bg-[#0D0D10] shadow-md">
         <div className="max-w-5xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
           <div className="flex items-baseline gap-2.5 min-w-0">
             <h1
@@ -1152,7 +1143,7 @@ export default function App() {
           role="alertdialog"
           aria-label="Incoming Match Request"
         >
-          <div className="rounded-2xl border border-[#EAE1D0]/45 bg-[#121216]/98 px-4 py-3.5 shadow-[0_18px_45px_rgba(0,0,0,0.75)] backdrop-blur-md space-y-2.5">
+          <div className="rounded-2xl border border-[#EAE1D0]/45 bg-[#121216] px-4 py-3.5 shadow-2xl space-y-2.5">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
               <div className="text-xs sm:text-sm font-bold text-[#F4EFE6] truncate">
@@ -1562,7 +1553,7 @@ export default function App() {
       {/* Leave Active Online Match Confirmation */}
       {leaveConfirmOpen && activeOnlineMatch && authUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setLeaveConfirmOpen(false)}

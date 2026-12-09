@@ -151,7 +151,7 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="online-friends-title"
@@ -356,6 +356,26 @@ export const OnlineFriendsModal: React.FC<OnlineFriendsModalProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* Current Player's Name & Unique Number right before Search */}
+              <div className="rounded-xl border border-[#EAE1D0]/25 bg-[#121216] px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full border border-[#EAE1D0]/25 bg-[#1D1D22] text-[#F4EFE6] font-display font-bold text-xs flex items-center justify-center shrink-0">
+                    {userProfile.displayName.charAt(0).toUpperCase() || 'P'}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#B8B0A2]">
+                      Your Name &amp; Number
+                    </div>
+                    <div className="text-sm font-bold text-[#F4EFE6] truncate">
+                      {userProfile.displayName}
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#F4EFE6] text-[#111114] text-xs font-extrabold font-mono-num">
+                  #{userProfile.playerNumber}
+                </span>
+              </div>
 
               {/* Name Search Bar */}
               <div className="relative">

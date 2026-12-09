@@ -10,7 +10,7 @@ export const SplashScreen: React.FC = () => {
         backgroundSize: '100% 100%, 40px 40px, 40px 40px',
       }}
     >
-      <div className="animate-splash-intro relative flex flex-col items-center text-center px-8 py-7 rounded-3xl border border-[#EAE1D0]/25 bg-[#121216]/85 backdrop-blur-md shadow-[0_24px_60px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(244,239,230,0.16)]">
+      <div className="animate-splash-intro relative flex flex-col items-center text-center px-8 py-7 rounded-3xl border border-[#EAE1D0]/25 bg-[#121216] shadow-2xl">
         <div className="w-20 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#EAE1D0] to-transparent mb-5" />
         <p className="font-display font-extrabold text-3xl sm:text-5xl tracking-[0.2em] text-[#F4EFE6] uppercase">
           RAJAN KUMAR

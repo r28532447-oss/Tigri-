@@ -96,19 +96,12 @@ export const WelcomeNameModal: React.FC<WelcomeNameModalProps> = ({
       <div
         className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
         style={{
-          background:
+          backgroundColor: '#09090B',
+          backgroundImage:
             'radial-gradient(circle at 50% 35%, rgba(244, 239, 230, 0.08) 0%, rgba(244, 239, 230, 0.02) 45%, transparent 72%), linear-gradient(180deg, #121215 0%, #0A0A0D 60%, #060608 100%)',
         }}
         aria-hidden="true"
-      >
-        <img
-          src="./assets/aistudio/image_search_1796637193396_c0581327.jpg"
-          alt=""
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-10 grayscale"
-        />
-        <div className="absolute inset-0 bg-[#08080A]/75" />
-      </div>
+      />
 
       <form
         onSubmit={handleSubmit}

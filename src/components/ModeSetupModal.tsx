@@ -57,17 +57,9 @@ export const ModeSetupModal: React.FC<ModeSetupModalProps> = ({
       {/* Clean Black & Cream / Theme Open Arena Backdrop */}
       <div
         className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
-        style={{ background: theme.arenaBgStyle }}
+        style={{ backgroundColor: '#09090B', backgroundImage: theme.arenaBgStyle }}
         aria-hidden="true"
-      >
-        <img
-          src="./assets/aistudio/image_search_1796637193396_c0581327.jpg"
-          alt=""
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-10 grayscale"
-        />
-        <div className="absolute inset-0 bg-[#08080A]/65" />
-      </div>
+      />
 
       {/* Top Row: Optional Back on left, Setting exclusively in Top-Right Corner */}
       <div className="w-full max-w-xl mx-auto flex items-center justify-between pt-1">

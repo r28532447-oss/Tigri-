@@ -38,15 +38,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
       <div
         className="fixed inset-0 -z-10 overflow-hidden futuristic-arena-bg pointer-events-none"
         aria-hidden="true"
-      >
-        <img
-          src="./assets/aistudio/image_search_1796637193396_c0581327.jpg"
-          alt=""
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-10 grayscale"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#09090B]/80 via-[#0C0C0F]/70 to-[#060608]/92" />
-      </div>
+      />
 
       <div className="relative w-full max-w-md rounded-3xl futuristic-surface border border-[#EAE1D0]/25 p-5 sm:p-6">
         <div className="flex items-center gap-3.5">
@@ -126,7 +118,7 @@ export const EntryChoiceModal: React.FC<EntryChoiceModalProps> = ({
 
       {showInstallGuide && canShowDownload && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setShowInstallGuide(false)}

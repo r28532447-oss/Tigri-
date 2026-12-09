@@ -63,45 +63,19 @@ export const Board: React.FC<BoardProps> = ({
     <div className="relative w-full aspect-square select-none touch-manipulation">
       {/* Outer Precision Chassis */}
       <div
-        className={`w-full h-full rounded-[24px] sm:rounded-[28px] p-2 sm:p-2.5 bg-gradient-to-br ${theme.frameClass} shadow-[0_24px_60px_rgba(0,0,0,0.68),inset_0_1px_1px_rgba(255,255,255,0.2)] border`}
+        className={`w-full h-full rounded-[24px] sm:rounded-[28px] p-2 sm:p-2.5 bg-gradient-to-br ${theme.frameClass} shadow-xl border`}
         role="region"
         aria-label="Nine Men's Morris game board"
       >
         {/* Inner Recessed Playing Field */}
         <div
-          className={`w-full h-full rounded-[17px] sm:rounded-[20px] overflow-hidden shadow-[inset_0_3px_14px_rgba(2,6,16,0.72)] border ${theme.fieldBorderClass}`}
+          className={`w-full h-full rounded-[17px] sm:rounded-[20px] overflow-hidden border ${theme.fieldBorderClass}`}
         >
           <svg
             viewBox={`0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`}
-            shapeRendering="geometricPrecision"
             className="w-full h-full block"
           >
             <defs>
-              {/* Themed Board Surface */}
-              <radialGradient
-                id="futuristicBoardSurface"
-                cx="50%"
-                cy="46%"
-                r="68%"
-              >
-                <stop offset="0%" stopColor={theme.boardSurfaceCenter} />
-                <stop offset="58%" stopColor={theme.boardSurfaceMid} />
-                <stop offset="100%" stopColor={theme.boardSurfaceEdge} />
-              </radialGradient>
-
-              {/* Metallic board line conduit */}
-              <linearGradient
-                id="boardConduit"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={theme.conduitStart} />
-                <stop offset="50%" stopColor={theme.conduitMid} />
-                <stop offset="100%" stopColor={theme.conduitEnd} />
-              </linearGradient>
-
               {/* Player 1 — Chosen Alloy Piece */}
               <radialGradient id="p1AlloyOuter" cx="32%" cy="28%" r="74%">
                 <stop offset="0%" stopColor={p1Spec.stopLight} />
@@ -113,16 +87,6 @@ export const Board: React.FC<BoardProps> = ({
                 <stop offset="0%" stopColor={p1Spec.wellTop} />
                 <stop offset="100%" stopColor={p1Spec.wellBottom} />
               </radialGradient>
-              <linearGradient
-                id="p1PrismTop"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={p1Spec.emblemLight} />
-                <stop offset="100%" stopColor={p1Spec.emblemMid} />
-              </linearGradient>
 
               {/* Player 2 — Chosen Alloy Piece */}
               <radialGradient id="p2AlloyOuter" cx="32%" cy="28%" r="74%">
@@ -135,25 +99,15 @@ export const Board: React.FC<BoardProps> = ({
                 <stop offset="0%" stopColor={p2Spec.wellTop} />
                 <stop offset="100%" stopColor={p2Spec.wellBottom} />
               </radialGradient>
-              <linearGradient
-                id="p2PrismRim"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={p2Spec.emblemLight} />
-                <stop offset="100%" stopColor={p2Spec.emblemMid} />
-              </linearGradient>
             </defs>
 
-            {/* Board background */}
+            {/* Solid GPU-safe board background */}
             <rect
               x="0"
               y="0"
               width={VIEWBOX_SIZE}
               height={VIEWBOX_SIZE}
-              fill="url(#futuristicBoardSurface)"
+              fill={theme.boardSurfaceMid}
             />
 
             {/* Subtle tactical corner crosshair & geometric inlays */}
@@ -237,10 +191,10 @@ export const Board: React.FC<BoardProps> = ({
 
             {/* Metallic board tracks */}
             <g
-              stroke="url(#boardConduit)"
+              stroke={theme.conduitStart}
               strokeWidth="4.5"
               strokeLinecap="round"
-              opacity="0.9"
+              opacity="0.92"
             >
               {BOARD_EDGES.map(([a, b]) => {
                 const nA = BOARD_NODES[a];
@@ -472,7 +426,7 @@ export const Board: React.FC<BoardProps> = ({
 
                   {/* Subtle placement affordance on empty spots */}
                   {isPlaceable && (
-                    <g className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <g className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
                       <circle
                         r="19"
                         fill={turnSpec.stopMid}
@@ -555,10 +509,7 @@ export const Board: React.FC<BoardProps> = ({
 
                   {/* Futuristic Alloy Core Gotti (Pure SVG — Zero GPU Filter Corruption) */}
                   {owner !== null && (
-                    <g
-                      transform={isSelected ? 'scale(1.1)' : undefined}
-                      opacity={isShieldedOpponent ? 0.54 : 1}
-                    >
+                    <g opacity={isShieldedOpponent ? 0.54 : 1}>
                       {/* Clean Vector Shadow */}
                       <circle
                         cy={isSelected ? 5 : 3.5}
@@ -622,7 +573,7 @@ export const Board: React.FC<BoardProps> = ({
                         <g>
                           <polygon
                             points="0,-8.5 8.5,0 0,8.5 -8.5,0"
-                            fill="url(#p1PrismTop)"
+                            fill={p1Spec.emblemMid}
                           />
                           <polygon
                             points="0,-8.5 8.5,0 0,0"
@@ -641,7 +592,7 @@ export const Board: React.FC<BoardProps> = ({
                           <polygon
                             points="0,-8.2 7.1,-4.1 7.1,4.1 0,8.2 -7.1,4.1 -7.1,-4.1"
                             fill="none"
-                            stroke="url(#p2PrismRim)"
+                            stroke={p2Spec.emblemLight}
                             strokeWidth="2.3"
                             strokeLinejoin="round"
                           />
@@ -669,7 +620,7 @@ export const Board: React.FC<BoardProps> = ({
                           strokeWidth="2.2"
                           strokeDasharray="8 5"
                           opacity="0"
-                          className="transition-opacity duration-150 group-hover:opacity-85 group-focus-visible:opacity-95"
+                          className="group-hover:opacity-85 group-focus-visible:opacity-95"
                         />
                       )}
                     </g>
