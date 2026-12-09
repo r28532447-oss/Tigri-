@@ -31,6 +31,29 @@
       },
       "required": ["uid", "displayName", "photoUrl", "createdAt", "updatedAt"]
     },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Blocked player record stored under the blocker's private users/{userId}/blocked/{blockedUid} subcollection.",
+      "type": "object",
+      "properties": {
+        "blockedUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "blockedName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["blockedUid", "blockedName", "createdAt"]
+    },
     "PublicPlayer": {
       "title": "PublicPlayer",
       "description": "Non-PII player card visible to signed-in players in the Play with Your Friends Online lobby.",
@@ -291,6 +314,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private user account profile (owner-only read/write)."
+    },
+    "/users/{userId}/blocked/{blockedUid}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Players blocked by userId so blocked senders cannot send match requests."
     },
     "/players/{userId}": {
       "schema": { "$ref": "#/entities/PublicPlayer" },

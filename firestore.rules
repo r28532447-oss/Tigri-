@@ -40,6 +40,14 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBlockedUser(data) {
+      return data.keys().hasAll(['blockedUid', 'blockedName', 'createdAt'])
+        && data.keys().hasOnly(['blockedUid', 'blockedName', 'createdAt'])
+        && isValidId(data.blockedUid)
+        && data.blockedName is string && data.blockedName.size() >= 1 && data.blockedName.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
     function isValidPublicPlayer(data) {
       return data.keys().hasAll(['uid', 'displayName', 'photoUrl', 'isPublic', 'online', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'isPublic', 'online', 'updatedAt'])
@@ -173,6 +181,22 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']);
       allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Owner-only Blocked Senders list (prevents unwanted match requests)
+      match /blocked/{blockedUid} {
+        allow get: if isValidId(userId) && isValidId(blockedUid) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(blockedUid)
+          && isOwner(userId)
+          && isSignedIn()
+          && userId != blockedUid
+          && isValidBlockedUser(incoming())
+          && incoming().blockedUid == blockedUid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(blockedUid) && isOwner(userId);
+      }
     }
 
     // 2. Non-PII Player Directory (1-tap friend discovery without phone numbers)
@@ -211,7 +235,8 @@ service cloud.firestore {
         && incoming().matchId == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/players/$(incoming().toUid));
+        && exists(/databases/$(database)/documents/players/$(incoming().toUid))
+        && !exists(/databases/$(database)/documents/users/$(incoming().toUid)/blocked/$(request.auth.uid));
       allow update: if isSignedIn()
         && isSignedIn()
         && isValidId(requestId)

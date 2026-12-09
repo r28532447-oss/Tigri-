@@ -8,6 +8,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import {
+  Ban,
   BookOpen,
   Check,
   RotateCcw,
@@ -16,6 +17,7 @@ import {
   Volume2,
   VolumeX,
   Wifi,
+  X,
 } from 'lucide-react';
 import { Board } from './components/Board';
 import { EntryChoiceModal } from './components/EntryChoiceModal';
@@ -43,12 +45,14 @@ import {
 import { auth, googleProvider } from './firebase';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
+  BlockedUser,
   MatchRequest,
   OnlineMatchDoc,
   PublicPlayer,
   UserProfile,
   acceptFriendInvite,
   applyOnlineMove,
+  blockPlayer,
   cancelFriendInvite,
   createOnlineRematch,
   declineFriendInvite,
@@ -61,10 +65,12 @@ import {
   sendFriendInvite,
   setPlayerOnlineStatus,
   subscribeActiveMatches,
+  subscribeBlockedPlayers,
   subscribeIncomingRequests,
   subscribeOnlineMatch,
   subscribeOutgoingRequests,
   subscribePublicPlayers,
+  unblockPlayer,
   updateMyDisplayName,
 } from './services/onlineFriends';
 import { AIDifficulty, GameMode, GamePhase, GameState } from './types/game';
@@ -146,6 +152,7 @@ export default function App() {
   const [incomingRequests, setIncomingRequests] = useState<MatchRequest[]>([]);
   const [outgoingRequests, setOutgoingRequests] = useState<MatchRequest[]>([]);
   const [activeMatches, setActiveMatches] = useState<OnlineMatchDoc[]>([]);
+  const [blockedPlayers, setBlockedPlayers] = useState<BlockedUser[]>([]);
   const [onlineFriendsOpen, setOnlineFriendsOpen] = useState(() =>
     Boolean(invitedFriendUid)
   );
@@ -166,6 +173,7 @@ export default function App() {
   const pendingAIMoveRef = useRef<AIMovePair | null>(null);
   const pendingNameRef = useRef<string | undefined>(undefined);
   const pendingOutgoingIdsRef = useRef<Set<string>>(new Set());
+  const seenIncomingReqIdsRef = useRef<Set<string>>(new Set());
   const prevOnlineSyncRef = useRef<{
     matchId: string;
     moveCount: number;
@@ -210,6 +218,8 @@ export default function App() {
         setIncomingRequests([]);
         setOutgoingRequests([]);
         setActiveMatches([]);
+        setBlockedPlayers([]);
+        seenIncomingReqIdsRef.current.clear();
         setActiveOnlineMatchId(null);
         setActiveOnlineMatch(null);
         return;
@@ -258,13 +268,14 @@ export default function App() {
     });
   }, []);
 
-  // Subscribe to players lobby, incoming/outgoing requests & active matches when authenticated
+  // Subscribe to players lobby, incoming/outgoing requests, blocked users & live open/closed presence
   useEffect(() => {
     if (!authReady || !authUser) return;
     const uid = authUser.uid;
 
     const unsubPlayers = subscribePublicPlayers(uid, setPublicPlayers);
     const unsubIncoming = subscribeIncomingRequests(uid, setIncomingRequests);
+    const unsubBlocked = subscribeBlockedPlayers(uid, setBlockedPlayers);
     const unsubOutgoing = subscribeOutgoingRequests(uid, (reqs) => {
       setOutgoingRequests(reqs);
 
@@ -283,23 +294,53 @@ export default function App() {
     });
     const unsubActive = subscribeActiveMatches(uid, setActiveMatches);
 
-    const handleVisibility = () => {
-      void setPlayerOnlineStatus(uid, !document.hidden);
+    const syncOnlineNow = (online: boolean) => {
+      void setPlayerOnlineStatus(uid, online);
     };
-    const handleBeforeUnload = () => {
-      void setPlayerOnlineStatus(uid, false);
+
+    if (!document.hidden) {
+      syncOnlineNow(true);
+    }
+
+    const heartbeatId = window.setInterval(() => {
+      if (!document.hidden && navigator.onLine !== false) {
+        syncOnlineNow(true);
+      }
+    }, 25_000);
+
+    const handleVisibility = () => {
+      syncOnlineNow(!document.hidden);
+    };
+    const handleFocusOrShow = () => {
+      if (!document.hidden) syncOnlineNow(true);
+    };
+    const handleHideOrClose = () => {
+      syncOnlineNow(false);
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('focus', handleFocusOrShow);
+    window.addEventListener('pageshow', handleFocusOrShow);
+    window.addEventListener('online', handleFocusOrShow);
+    window.addEventListener('pagehide', handleHideOrClose);
+    window.addEventListener('beforeunload', handleHideOrClose);
+    window.addEventListener('offline', handleHideOrClose);
 
     return () => {
+      window.clearInterval(heartbeatId);
       unsubPlayers();
       unsubIncoming();
+      unsubBlocked();
       unsubOutgoing();
       unsubActive();
       document.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('focus', handleFocusOrShow);
+      window.removeEventListener('pageshow', handleFocusOrShow);
+      window.removeEventListener('online', handleFocusOrShow);
+      window.removeEventListener('pagehide', handleHideOrClose);
+      window.removeEventListener('beforeunload', handleHideOrClose);
+      window.removeEventListener('offline', handleHideOrClose);
+      syncOnlineNow(false);
     };
   }, [authReady, authUser, enterOnlineMatch]);
 
@@ -775,8 +816,42 @@ export default function App() {
         ? `vs Computer · ${DIFFICULTY_LABELS[difficulty]}`
         : 'Nine Men\u2019s Morris · Pass & Play';
 
+  const blockedUidSet = useMemo(
+    () => new Set(blockedPlayers.map((b) => b.blockedUid)),
+    [blockedPlayers]
+  );
+
+  const visibleIncomingRequests = useMemo(
+    () => incomingRequests.filter((r) => !blockedUidSet.has(r.fromUid)),
+    [incomingRequests, blockedUidSet]
+  );
+
+  const handleBlockSender = useCallback(
+    async (targetUid: string, targetName: string) => {
+      if (!authUser) return;
+      const pendingIds = incomingRequests
+        .filter((r) => r.fromUid === targetUid && r.status === 'PENDING')
+        .map((r) => r.id);
+      await blockPlayer(authUser.uid, targetUid, targetName, pendingIds);
+    },
+    [authUser, incomingRequests]
+  );
+
+  useEffect(() => {
+    let hasNew = false;
+    for (const req of visibleIncomingRequests) {
+      if (!seenIncomingReqIdsRef.current.has(req.id)) {
+        seenIncomingReqIdsRef.current.add(req.id);
+        hasNew = true;
+      }
+    }
+    if (hasNew && !showSplash && !welcomeNameOpen) {
+      soundEngine.play('mill');
+    }
+  }, [visibleIncomingRequests, showSplash, welcomeNameOpen]);
+
   const showFloatingInviteBanner =
-    incomingRequests.length > 0 &&
+    visibleIncomingRequests.length > 0 &&
     !onlineFriendsOpen &&
     !showSplash &&
     !welcomeNameOpen &&
@@ -848,9 +923,9 @@ export default function App() {
               <Wifi className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span className="hidden sm:inline">Friends Online</span>
               <span className="sm:hidden">Online</span>
-              {incomingRequests.length > 0 && (
+              {visibleIncomingRequests.length > 0 && (
                 <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[#F4EFE6] text-[#111114] font-mono-num">
-                  {incomingRequests.length}
+                  {visibleIncomingRequests.length}
                 </span>
               )}
             </button>
@@ -906,33 +981,57 @@ export default function App() {
         </div>
       )}
 
-      {/* Incoming Online Game Request Banner */}
+      {/* Floating Incoming Request Popup (shown above Home Screen & Match Arena when app is open) */}
       {showFloatingInviteBanner && (
-        <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-2.5">
-          <div className="rounded-2xl border border-[#EAE1D0]/35 bg-[#141418]/95 px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-3">
-            <div className="min-w-0">
+        <div
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[55] w-[min(94vw,430px)]"
+          role="alertdialog"
+          aria-label="Incoming Match Request"
+        >
+          <div className="rounded-2xl border border-[#EAE1D0]/45 bg-[#121216]/98 px-4 py-3.5 shadow-[0_18px_45px_rgba(0,0,0,0.75)] backdrop-blur-md space-y-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
               <div className="text-xs sm:text-sm font-bold text-[#F4EFE6] truncate">
-                {incomingRequests[0].fromName} wants to play RajanTigri with you!
+                {visibleIncomingRequests[0].fromName} ne khelne ki request bheji
+                hai!
               </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={async () => {
-                  const matchId = await acceptFriendInvite(incomingRequests[0]);
+                  const matchId = await acceptFriendInvite(
+                    visibleIncomingRequests[0]
+                  );
                   enterOnlineMatch(matchId);
                 }}
-                className="min-h-[36px] px-3 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs hover:bg-[#FAF7F0] flex items-center gap-1 whitespace-nowrap"
+                className="min-h-[38px] px-2 rounded-xl bg-[#F4EFE6] text-[#111114] font-bold text-xs hover:bg-[#FAF7F0] flex items-center justify-center gap-1 whitespace-nowrap"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Accept</span>
               </button>
               <button
                 type="button"
-                onClick={() => void declineFriendInvite(incomingRequests[0].id)}
-                className="min-h-[36px] px-2.5 rounded-xl bg-[#1E1E24] text-xs text-[#D6CFC2] border border-[#EAE1D0]/15 hover:bg-[#282830] whitespace-nowrap"
+                onClick={() =>
+                  void declineFriendInvite(visibleIncomingRequests[0].id)
+                }
+                className="min-h-[38px] px-2 rounded-xl bg-[#1E1E24] text-xs font-semibold text-[#EAE1D0] border border-[#EAE1D0]/18 hover:bg-[#282830] flex items-center justify-center gap-1 whitespace-nowrap"
               >
-                Decline
+                <X className="w-3.5 h-3.5" />
+                <span>Reject</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleBlockSender(
+                    visibleIncomingRequests[0].fromUid,
+                    visibleIncomingRequests[0].fromName
+                  )
+                }
+                className="min-h-[38px] px-2 rounded-xl bg-red-500/15 text-xs font-semibold text-red-200 border border-red-400/35 hover:bg-red-500/25 flex items-center justify-center gap-1 whitespace-nowrap"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                <span>Block</span>
               </button>
             </div>
           </div>
@@ -1258,9 +1357,10 @@ export default function App() {
         userProfile={userProfile}
         publicPlayers={publicPlayers}
         highlightedFriend={highlightedFriend}
-        incomingRequests={incomingRequests}
+        incomingRequests={visibleIncomingRequests}
         outgoingRequests={outgoingRequests}
         activeMatches={activeMatches}
+        blockedPlayers={blockedPlayers}
         onSignInWithName={handleSignInWithName}
         onSignInWithGoogle={handleSignInWithGoogle}
         onSignOut={async () => {
@@ -1297,6 +1397,11 @@ export default function App() {
           enterOnlineMatch(matchId);
         }}
         onDeclineInvite={declineFriendInvite}
+        onBlockSender={handleBlockSender}
+        onUnblockPlayer={async (targetUid) => {
+          if (!authUser) return;
+          await unblockPlayer(authUser.uid, targetUid);
+        }}
         onCancelInvite={cancelFriendInvite}
         onDismissRequest={dismissFriendRequest}
         onJoinMatch={enterOnlineMatch}

@@ -44,6 +44,24 @@ export interface PublicPlayer {
   updatedAt?: Timestamp;
 }
 
+export interface BlockedUser {
+  blockedUid: string;
+  blockedName: string;
+  createdAt?: Timestamp;
+}
+
+export const ONLINE_HEARTBEAT_TTL_MS = 60_000;
+
+export function isPlayerCurrentlyOnline(
+  player: Pick<PublicPlayer, 'online' | 'updatedAt'>,
+  nowMs = Date.now()
+): boolean {
+  if (!player.online) return false;
+  const updatedMs = player.updatedAt?.toMillis?.();
+  if (!updatedMs) return false;
+  return nowMs - updatedMs <= ONLINE_HEARTBEAT_TTL_MS;
+}
+
 export type RequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
 
 export interface MatchRequest {
@@ -431,7 +449,7 @@ export function subscribePublicPlayers(
   const q = query(
     collection(db, path),
     where('isPublic', '==', true),
-    limit(100)
+    limit(250)
   );
 
   return onSnapshot(
@@ -441,13 +459,89 @@ export function subscribePublicPlayers(
         .map((d) => d.data() as PublicPlayer)
         .filter((p) => p.uid !== myUid);
 
+      const nowMs = Date.now();
       items.sort((a, b) => {
-        if (a.online !== b.online) return a.online ? -1 : 1;
+        const aOnline = isPlayerCurrentlyOnline(a, nowMs);
+        const bOnline = isPlayerCurrentlyOnline(b, nowMs);
+        if (aOnline !== bOnline) return aOnline ? -1 : 1;
         const ta = a.updatedAt?.toMillis?.() ?? 0;
         const tb = b.updatedAt?.toMillis?.() ?? 0;
         return tb - ta;
       });
 
+      onChange(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function blockPlayer(
+  myUid: string,
+  targetUid: string,
+  targetName: string,
+  pendingRequestIds: string[] = []
+): Promise<void> {
+  if (!isValidFirebaseId(myUid) || !isValidFirebaseId(targetUid)) return;
+  if (myUid === targetUid) return;
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', myUid, 'blocked', targetUid), {
+    blockedUid: targetUid,
+    blockedName: sanitizeName(targetName) || 'Player',
+    createdAt: serverTimestamp(),
+  });
+
+  for (const reqId of pendingRequestIds) {
+    if (isValidFirebaseId(reqId)) {
+      batch.update(doc(db, 'matchRequests', reqId), {
+        status: 'DECLINED',
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `users/${myUid}/blocked/${targetUid}`
+    );
+  }
+}
+
+export async function unblockPlayer(
+  myUid: string,
+  targetUid: string
+): Promise<void> {
+  if (!isValidFirebaseId(myUid) || !isValidFirebaseId(targetUid)) return;
+  const path = `users/${myUid}/blocked/${targetUid}`;
+  try {
+    await deleteDoc(doc(db, 'users', myUid, 'blocked', targetUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeBlockedPlayers(
+  uid: string,
+  onChange: (blocked: BlockedUser[]) => void
+): () => void {
+  const path = `users/${uid}/blocked`;
+  const q = query(collection(db, 'users', uid, 'blocked'), limit(100));
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items = snapshot.docs.map((d) => d.data() as BlockedUser);
+      items.sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() ?? 0;
+        const tb = b.createdAt?.toMillis?.() ?? 0;
+        return tb - ta;
+      });
       onChange(items);
     },
     (error) => {
